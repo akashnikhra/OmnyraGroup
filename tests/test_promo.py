@@ -56,7 +56,8 @@ class PromoAssetTests(unittest.TestCase):
                      "Escape", "aria-modal", "prefers-reduced-motion"]:
             self.assertIn(rule, js)
         self.assertRegex(js, r"DISMISS_DAYS\s*=\s*7\b")
-        self.assertRegex(js, r"DELAY_MS\s*=\s*30000\b")
+        self.assertRegex(js, r"DELAY_MS\s*=\s*10000\b")
+        self.assertRegex(js, r"SCROLL_RATIO\s*=\s*0\.25\b")
         self.assertEqual(len(re.findall(r"\bheadline:", js)), 3)
 
 

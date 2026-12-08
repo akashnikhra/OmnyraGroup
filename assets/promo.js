@@ -7,8 +7,8 @@
 (function () {
   "use strict";
 
-  var DELAY_MS = 30000;
-  var SCROLL_RATIO = 0.5;
+  var DELAY_MS = 10000;     // 10 s on the page
+  var SCROLL_RATIO = 0.25;  // or a quarter of the way down (homepage is ~10,000 px tall)
   var DISMISS_DAYS = 7;
   var CLICKED_DAYS = 30;
   var DAY = 86400000;
