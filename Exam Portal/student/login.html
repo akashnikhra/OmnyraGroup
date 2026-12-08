@@ -139,6 +139,7 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="../assets/config.js"></script>
+  <script src="../assets/access.js"></script>
   <script src="../assets/portal.js"></script>
   <script type="module">
     import "../assets/remote.js";
@@ -407,8 +408,12 @@
       try {
         const ok = await R.checkInvite(email);
         if (!ok) {
+          let ended = null;
+          try { ended = await R.myExpiredAccess(); } catch (e) {}
           await R.signOut();
-          err.textContent = "No active exam access for this email (revoked or expired). Contact your admin.";
+          err.textContent = ended
+            ? "Your access ended on " + window.OmnyraAccess.fmtDate(ended) + ". Contact OMNyra to renew."
+            : "No active exam access for this email (revoked or expired). Contact your admin.";
           btn.disabled = false;
           return;
         }

@@ -287,6 +287,7 @@
       INVITE_REVOKED: "Your access to this exam was revoked. Contact your admin.",
       CODE_INACTIVE: "This exam code is paused. Contact your admin.",
       CODE_EXPIRED: "This exam code has expired. Contact your admin.",
+      ACCESS_EXPIRED: "Your access period has ended. Contact OMNyra to renew.",
       BAD_CODE: "Exam code format is invalid (use 4–32 chars: A–Z, 0–9, hyphens).",
       BAD_EMAIL: "Please enter a valid email address.",
       WEAK_PASSWORD: "Password must be at least 8 characters.",

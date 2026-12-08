@@ -41,5 +41,32 @@ class MigrationTests(unittest.TestCase):
         self.assertLess(body.index("Resume existing active attempt"), body.index("raise exception 'NOT_INVITED'"))
 
 
+class ClientTests(unittest.TestCase):
+    def test_remote_reads_and_writes_expiry(self):
+        js = read("assets/remote.js")
+        self.assertIn("id,email,exam_code,exam_id,status,emailed_at,access_expires_at,created_at,updated_at", js)
+        self.assertRegex(js, r"async function extendInvites\(ids, iso\)")
+        self.assertRegex(js, r"async function myAccessUntil\(\)")
+        exports = js[js.index("window.OmnyraRemote = {"):]
+        for name in ("extendInvites", "myAccessUntil", "myExpiredAccess"):
+            self.assertIn(name, exports)
+        # undefined expiry must not be sent (keeps an existing end date on re-invite)
+        self.assertIn('if (r.access_expires_at !== undefined) row.access_expires_at = r.access_expires_at;', js)
+
+    def test_my_exam_ids_drops_expired(self):
+        js = read("assets/remote.js")
+        body = js[js.index("async function myExamIds()"):js.index("async function myInvites()")]
+        self.assertIn("access_expires_at", body)
+
+    def test_messages(self):
+        self.assertIn("ACCESS_EXPIRED:", read("assets/portal.js"))
+        login = read("student/login.html")
+        self.assertIn("Contact OMNyra to renew.", login)
+        self.assertIn("myExpiredAccess", login)
+        home = read("student/index.html")
+        self.assertIn("myAccessUntil", home)
+        self.assertIn("Access until", home)
+
+
 if __name__ == "__main__":
     unittest.main()
