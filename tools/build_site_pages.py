@@ -150,6 +150,72 @@ PROGRAMS = [
     },
 ]
 
+# Certification mock exams sold from /mock-exams/. To add one, append an entry; set status to
+# "live" (gets a detail page and a clickable tile) or "coming_soon" (greyed tile, no page).
+# Every live entry needs a "disclaimer" naming the certifying body it is not affiliated with.
+# Copy rule: never name a payment method on these pages; payment is handled by the team in chat.
+MOCK_EXAMS = [
+    {
+        "slug": "aigp", "code": "AIGP", "full_name": "AI Governance Professional", "status": "live",
+        "mocks": 8, "questions": 100, "minutes": 165, "pass_percent": 70,
+        "price_inr": 1000, "price_usd": 12,
+        "disclaimer": "OMNyra mock exams are independent practice material and are not affiliated with or endorsed "
+                      "by the IAPP. AIGP is a trademark of the IAPP.",
+        "desc": "Full-length AIGP practice exams in the real exam pattern, with an explanation for every answer.",
+        "includes": [
+            "8 full-length AIGP mock exams in the exam portal",
+            "Real exam pattern: scenario questions, a 165-minute timer and flag-for-review",
+            "Score by domain, so you know exactly what to revise",
+            "An explanation for every answer",
+            "Retake any mock as often as you like",
+            "New AIGP mocks added during your 2 months are included",
+        ],
+        "faqs": [
+            ("How long does access last?",
+             "You get 2 months of access, counted from the day your exam portal invite is sent."),
+            ("How soon do I get access?",
+             "Once your payment is confirmed in the chat, our team sends the portal invite to the email you share."),
+            ("I'm outside India. Can I still get access?",
+             "Yes. Our team will share payment options in the chat."),
+            ("What is in each mock exam?",
+             "Each mock has 100 scenario-based multiple-choice questions, a 165-minute timer and a 70% pass mark. "
+             "After you finish you see your score by domain and the explanation for every question."),
+            ("Are these the official AIGP exam questions?",
+             "No. They are independent practice questions written to match the AIGP exam pattern."),
+        ],
+    },
+    {"slug": "cipp-e", "code": "CIPP/E", "full_name": "Privacy Professional", "status": "coming_soon"},
+    {"slug": "iso-27001-la", "code": "ISO 27001", "full_name": "Lead Auditor", "status": "coming_soon"},
+    {"slug": "crisc", "code": "CRISC", "full_name": "Risk & Control", "status": "coming_soon"},
+]
+
+
+def live_exams():
+    return [m for m in MOCK_EXAMS if m["status"] == "live"]
+
+
+def badge_svg(code, full_name):
+    """Hexagon tile art: navy hexagon, white outline, red band. Our own design, no certifier marks."""
+    size = 40 if len(code) <= 5 else (34 if len(code) <= 6 else 28)
+    # Names longer than ~16 chars overflow the hexagon's upper half: split at the last space.
+    if len(full_name) > 16 and " " in full_name:
+        first, second = full_name.rsplit(" ", 1)
+        lines = [(66, first), (86, second)]
+    else:
+        lines = [(80, full_name)]
+    name_svg = "".join(
+        '<text x="100" y="%d" fill="#ffffff" font-family="Inter,Arial,sans-serif" font-size="15" '
+        'font-weight="600" text-anchor="middle">%s</text>' % (y, e(t)) for y, t in lines)
+    return (
+        '<svg class="exam-badge" viewBox="0 0 200 220" role="img" aria-label="%s mock exams">'
+        '<polygon points="100,6 190,56 190,164 100,214 10,164 10,56" fill="#ffffff"/>'
+        '<polygon points="100,16 181,61 181,159 100,204 19,159 19,61" fill="#0b2545"/>'
+        '<rect x="6" y="104" width="188" height="50" fill="#e11d2e"/>'
+        '%s'
+        '<text x="100" y="%d" fill="#ffffff" font-family="Inter,Arial,sans-serif" font-size="%d" font-weight="800" text-anchor="middle">%s</text>'
+        '<text x="100" y="176" fill="#9fd8f0" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="600" text-anchor="middle" letter-spacing="0.5">MOCK EXAMS</text>'
+        '</svg>' % (e(code), name_svg, 129 + size // 3, size, e(code)))
+
 
 def load_homepage_content():
     """Pull desc, frameworks, skills, jobs and deliverable from index.html."""
@@ -185,6 +251,7 @@ ICON_LEVEL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V14M10 2
 
 NAV_ITEMS = [
     ("/programs/", "Programs"),
+    ("/mock-exams/", "Mock Exams"),
     ("/#plans", "Plans"),
     ("/resources/", "Resources"),
     ("/#corporate", "For teams"),
@@ -273,6 +340,7 @@ def footer():
         <li><a href="/resources/">Resources</a></li>
         <li><a href="/#corporate">Corporate training</a></li>
         <li><a href="/#testimonials">Reviews</a></li>
+        <li><a href="/mock-exams/">Mock exams</a></li>
         <li><a href="/Exam%20Portal/">Student exam portal</a></li>
       </ul></div>
       <div><h2>Legal</h2><ul>
@@ -551,6 +619,122 @@ def hub_page():
                 "data privacy and AI governance.", path, [item_list, breadcrumb(crumbs)]) + body + footer()
 
 
+# ---------------------------------------------------------------- mock exams
+
+def fmt_inr(n):
+    return "₹{:,}".format(n)
+
+
+def exam_tile(m):
+    badge = badge_svg(m["code"], m["full_name"])
+    name = "%s Mock Exams" % e(m["code"])
+    if m["status"] != "live":
+        return ('<div class="exam-tile is-soon" aria-disabled="true">%s<h3>%s</h3>'
+                '<span class="pill">Coming soon</span></div>' % (badge, name))
+    return ('<a class="exam-tile reveal" href="/mock-exams/%s/">%s<h3>%s</h3>'
+            '<p class="meta">%d mocks · %d questions · %d min</p>'
+            '<p class="price">%s <span>/ $%d</span></p><span class="go">View details</span></a>' % (
+                m["slug"], badge, name, m["mocks"], m["questions"], m["minutes"],
+                fmt_inr(m["price_inr"]), m["price_usd"]))
+
+
+def mock_exams_hub():
+    path = "/mock-exams/"
+    crumbs = [("Home", "/"), ("Mock Exams", path)]
+    tiles = "".join(exam_tile(m) for m in MOCK_EXAMS)
+    item_list = {"@context": "https://schema.org", "@type": "ItemList", "name": "OMNyra Group Certification Mock Exams",
+                 "itemListElement": [{"@type": "ListItem", "position": i + 1, "url": SITE + "/mock-exams/%s/" % m["slug"],
+                                      "name": "%s Mock Exams" % m["code"]} for i, m in enumerate(live_exams())]}
+    body = """{nav}
+<main id="main">
+  {crumbs}
+  <section class="hub-hero container">
+    <h1 class="reveal">Certification Mock Exams</h1>
+    <p class="reveal">Exam-pattern practice tests with every answer explained. Pick your certification to see what's included.</p>
+  </section>
+  <section class="container"><div class="exam-tiles">{tiles}</div></section>
+</main>
+""".format(nav=nav("/mock-exams/"), crumbs=crumbs_html(crumbs), tiles=tiles)
+    return head("Certification Mock Exams | OMNyra Group",
+                "Full-length certification mock exams with timed tests, domain scores and an explanation for every "
+                "answer. AIGP mock exams available now.", path, [item_list, breadcrumb(crumbs)]) + body + footer()
+
+
+ACCESS_STEPS = [
+    "Tap Get Access to chat with our team",
+    "Complete your payment with our team",
+    "Share the email you want to use",
+    "Get your exam portal invite",
+]
+
+
+def mock_exam_page(m):
+    path = "/mock-exams/%s/" % m["slug"]
+    code = m["code"]
+    crumbs = [("Home", "/"), ("Mock Exams", "/mock-exams/"), (code, path)]
+    inr, usd = fmt_inr(m["price_inr"]), m["price_usd"]
+    wa = wa_link("Hi OMNyra, I'd like access to the %s Mock Exams (%s / $%d)." % (code, inr, usd))
+    title = "%s Mock Exams" % code
+
+    product = {
+        "@context": "https://schema.org", "@type": "Product", "name": title, "description": m["desc"],
+        "url": SITE + path, "brand": {"@type": "Brand", "name": "OMNyra Group"},
+        "offers": [{"@type": "Offer", "priceCurrency": cur, "price": str(price),
+                    "availability": "https://schema.org/InStock", "url": SITE + path}
+                   for cur, price in (("INR", m["price_inr"]), ("USD", usd))],
+    }
+    faq_schema = {"@context": "https://schema.org", "@type": "FAQPage",
+                  "mainEntity": [{"@type": "Question", "name": q,
+                                  "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in m["faqs"]]}
+
+    facts = "".join("<span>%s</span>" % e(f) for f in (
+        "%d mocks" % m["mocks"], "%d questions each" % m["questions"],
+        "%d minutes" % m["minutes"], "%d%% pass mark" % m["pass_percent"]))
+    includes = "".join("<li>%s</li>" % e(i) for i in m["includes"])
+    steps = "".join("<li>%s</li>" % e(s) for s in ACCESS_STEPS)
+    faq_html = "".join('<details><summary>%s</summary><p>%s</p></details>' % (e(q), e(a)) for q, a in m["faqs"])
+    disclaimer = m["disclaimer"]
+
+    body = """{nav}
+<main id="main">
+  {crumbs}
+  <section class="p-hero">
+    <div class="container p-hero-grid">
+      <div>
+        <h1 class="reveal">{title}</h1>
+        <p class="lead reveal">{desc}</p>
+        <div class="cta-row reveal"><a class="btn btn-primary" href="{wa}" target="_blank" rel="noopener noreferrer">Get Access</a></div>
+        <div class="fact-row exam-facts reveal">{facts}</div>
+        <h2 class="exam-h reveal">What you get</h2>
+        <ul class="exam-list reveal">{includes}</ul>
+        <h2 class="exam-h reveal">How to get access</h2>
+        <ol class="exam-steps reveal">{steps}</ol>
+      </div>
+      <aside class="enrol-card price-box reveal" aria-labelledby="price-h">
+        <h2 id="price-h">All {code} mock exams</h2>
+        <p class="amount">{inr}</p>
+        <p class="usd">{usd_line}</p>
+        <a class="btn btn-primary btn-block" href="{wa}" target="_blank" rel="noopener noreferrer">Get Access</a>
+        <p class="note">{note}</p>
+      </aside>
+    </div>
+  </section>
+  <section class="band" aria-labelledby="faq-h">
+    <div class="container">
+      <h2 id="faq-h" class="reveal">Questions about {title}</h2>
+      <div class="faq">{faq}</div>
+      <p class="disclaimer">{disclaimer}</p>
+    </div>
+  </section>
+</main>
+""".format(nav=nav("/mock-exams/"), crumbs=crumbs_html(crumbs), title=e(title), desc=e(m["desc"]), facts=facts,
+           includes=includes, steps=steps, code=e(code), inr=inr, usd_line=e("≈ $%d USD" % usd), wa=e(wa),
+           note=e("2 months' access · Portal access sent to your email"), faq=faq_html, disclaimer=e(disclaimer))
+    return head("%s — Practice Tests | OMNyra Group" % title,
+                "%s %d full-length mocks, 2 months' access for %s (about $%d)." % (m["desc"], m["mocks"], inr, usd),
+                path, [product, faq_schema, breadcrumb(crumbs)]) + body + footer()
+
+
 # ---------------------------------------------------------------- legal pages
 
 LEGAL = {
@@ -772,6 +956,9 @@ def main():
     for p in PROGRAMS:
         write("programs/%s/index.html" % p["slug"], program_page(p))
     write("programs/index.html", hub_page())
+    write("mock-exams/index.html", mock_exams_hub())
+    for m in live_exams():
+        write("mock-exams/%s/index.html" % m["slug"], mock_exam_page(m))
     for slug in LEGAL:
         write("%s/index.html" % slug, legal_page(slug))
     write("resources/index.html", resources_hub())

@@ -347,3 +347,36 @@ html[data-theme="light"] .icon-btn .moon { display: block; }
 .article-ig { margin: 40px 0 8px; padding: 22px; border-radius: var(--radius); border: 1px solid var(--line-strong); background: var(--surface); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
 .article-ig p { margin: 0; }
 @media (max-width: 680px) { .prose table { display: block; overflow-x: auto; } }
+
+/* ---------------------------------------------------------------- mock exams */
+.exam-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; padding-bottom: 48px; }
+.exam-tile {
+  display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px;
+  background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius);
+  padding: 22px 16px 20px; color: var(--text); transition: transform .2s, border-color .2s, box-shadow .2s;
+}
+a.exam-tile:hover { text-decoration: none; border-color: var(--accent-line); transform: translateY(-3px); box-shadow: var(--shadow); }
+.exam-badge { width: 78%; max-width: 170px; height: auto; margin-bottom: 8px; }
+.exam-tile h3 { font-size: 1.05rem; color: var(--text-strong); }
+.exam-tile .meta { font-size: 13px; color: var(--muted); }
+.exam-tile .price { font-size: 1.15rem; font-weight: 800; color: var(--text-strong); margin-top: 4px; }
+.exam-tile .price span { font-size: 13px; font-weight: 500; color: var(--muted); }
+.exam-tile .go { margin-top: 6px; font-size: 14px; font-weight: 600; color: var(--accent); }
+.exam-tile.is-soon .exam-badge { filter: grayscale(1); opacity: .5; }
+.exam-tile.is-soon h3 { color: var(--muted); }
+.exam-tile .pill { margin-top: 4px; padding: 5px 12px; font-size: 13px; }
+.exam-facts { margin-top: 18px; }
+.exam-facts span { padding: 6px 12px; border-radius: 999px; background: var(--accent-soft); border: 1px solid var(--accent-line); color: var(--text-strong); font-weight: 600; }
+.exam-h { font-size: 1.2rem; margin: 30px 0 12px; }
+.exam-list { list-style: none; display: grid; gap: 10px; padding: 0; }
+.exam-list li { position: relative; padding-left: 28px; }
+.exam-list li::before { content: "✓"; position: absolute; left: 0; color: var(--accent); font-weight: 800; }
+.exam-steps { list-style: none; counter-reset: step; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 0; }
+.exam-steps li { counter-increment: step; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); padding: 14px 16px 14px 52px; position: relative; color: var(--text-strong); }
+.exam-steps li::before { content: counter(step); position: absolute; left: 14px; top: 12px; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-weight: 800; font-size: 14px; display: grid; place-items: center; }
+.price-box .amount { font-size: 2.4rem; font-weight: 800; color: var(--text-strong); line-height: 1.1; margin-top: 10px; }
+.price-box .usd { color: var(--muted); margin-bottom: 18px; }
+.disclaimer { margin-top: 24px; font-size: 13px; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { a.exam-tile:hover { transform: none; } }
+@media (max-width: 900px) { .exam-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .exam-tiles, .exam-steps { grid-template-columns: 1fr; } }
