@@ -380,3 +380,6 @@ a.exam-tile:hover { text-decoration: none; border-color: var(--accent-line); tra
 @media (prefers-reduced-motion: reduce) { a.exam-tile:hover { transform: none; } }
 @media (max-width: 900px) { .exam-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 520px) { .exam-tiles, .exam-steps { grid-template-columns: 1fr; } }
+.price-badge { width: 150px; margin: 0 auto 14px; }
+.price-badge .exam-badge { width: 100%; max-width: none; margin: 0; }
+@media (max-width: 900px) { .price-badge { width: 120px; } }

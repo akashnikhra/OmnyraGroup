@@ -1,0 +1,63 @@
+import os
+import re
+import sys
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+
+import build_site_pages as b  # noqa: E402
+
+
+def read(rel):
+    with open(os.path.join(ROOT, rel), encoding="utf-8") as f:
+        return f.read()
+
+
+NO_PAYMENT_WORDS = r"\bupi\b|pay by|buy on whatsapp"
+
+
+class NavHighlightTests(unittest.TestCase):
+    def test_generated_nav_marks_mock_exams_new(self):
+        n = b.nav()
+        self.assertIn('<a class="nav-hot" href="/mock-exams/">Mock Exams<span class="nav-new">New</span></a>', n)
+        self.assertEqual(n.count('class="nav-new"'), 2)  # desktop links + mobile panel
+
+    def test_homepage_nav_marks_mock_exams_new(self):
+        h = read("index.html")
+        self.assertEqual(h.count('<a href="/mock-exams/" class="nav-hot">Mock Exams<span class="nav-new">New</span></a>'), 2)
+
+
+class PromoAssetTests(unittest.TestCase):
+    def test_generated_pages_load_promo_assets(self):
+        self.assertIn('<link rel="stylesheet" href="/assets/promo.css">', b.head("t", "d", "/x/", []))
+        self.assertIn('<script src="/assets/promo.js" defer></script>', b.footer())
+
+    def test_homepage_loads_promo_assets(self):
+        h = read("index.html")
+        self.assertIn('<link rel="stylesheet" href="/assets/promo.css">', h)
+        self.assertIn('<script src="/assets/promo.js" defer></script>', h)
+
+    def test_promo_js_offer_matches_config(self):
+        js = read("assets/promo.js")
+        a = next(m for m in b.MOCK_EXAMS if m["slug"] == "aigp")
+        self.assertIn("₹1,000", js)
+        self.assertIn("$%d" % a["price_usd"], js)
+        self.assertIn("2 months", js)
+        self.assertIn("Get Access", js)
+        self.assertIn("https://wa.me/919063370816", js)
+        self.assertIn("/mock-exams/aigp/", js)
+        self.assertNotRegex(js.lower(), NO_PAYMENT_WORDS)
+
+    def test_promo_js_rules(self):
+        js = read("assets/promo.js")
+        for rule in ["/mock-exams", "Exam(%20| )Portal", "sessionStorage", "localStorage",
+                     "Escape", "aria-modal", "prefers-reduced-motion"]:
+            self.assertIn(rule, js)
+        self.assertRegex(js, r"DISMISS_DAYS\s*=\s*7\b")
+        self.assertRegex(js, r"DELAY_MS\s*=\s*30000\b")
+        self.assertEqual(len(re.findall(r"\bheadline:", js)), 3)
+
+
+if __name__ == "__main__":
+    unittest.main()

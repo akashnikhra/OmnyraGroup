@@ -98,6 +98,12 @@ class ReviewFixTests(unittest.TestCase):
         s = b.badge_svg("AIGP", "AI Governance Professional")
         self.assertIn('y="176" fill="#9fd8f0" font-family="Inter,Arial,sans-serif" font-size="11"', s)
 
+    def test_detail_price_box_shows_badge(self):
+        p = b.mock_exam_page(aigp())
+        box = p[p.index('class="enrol-card price-box'):]
+        box = box[:box.index("</aside>")]
+        self.assertIn('<div class="price-badge">' + b.badge_svg("AIGP", "AI Governance Professional"), box)
+
     def test_get_access_in_hero_and_price_box(self):
         self.assertEqual(b.mock_exam_page(aigp()).count(">Get Access<"), 2)
 
