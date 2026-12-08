@@ -38,5 +38,22 @@ class ConfigTests(unittest.TestCase):
         self.assertNotIn("iapp", s.lower())
 
 
+NO_PAYMENT_WORDS = r"\bupi\b|pay by|buy on whatsapp"
+
+
+class HubTests(unittest.TestCase):
+    def test_hub(self):
+        h = b.mock_exams_hub()
+        self.assertIn('<link rel="canonical" href="https://omnyragroup.online/mock-exams/">', h)
+        self.assertIn("<title>Certification Mock Exams | OMNyra Group</title>", h)
+        self.assertIn('href="/mock-exams/aigp/"', h)
+        self.assertEqual(h.count("Coming soon"), 3)
+        self.assertNotIn('href="/mock-exams/cipp-e/"', h)
+        self.assertIn('"@type":"ItemList"', h)
+        self.assertIn('"@type":"BreadcrumbList"', h)
+        self.assertIn("₹1,000", h)
+        self.assertNotRegex(h.lower(), NO_PAYMENT_WORDS)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -605,6 +605,47 @@ def hub_page():
                 "data privacy and AI governance.", path, [item_list, breadcrumb(crumbs)]) + body + footer()
 
 
+# ---------------------------------------------------------------- mock exams
+
+def fmt_inr(n):
+    return "₹{:,}".format(n)
+
+
+def exam_tile(m):
+    badge = badge_svg(m["code"], m["full_name"])
+    name = "%s Mock Exams" % e(m["code"])
+    if m["status"] != "live":
+        return ('<div class="exam-tile is-soon" aria-disabled="true">%s<h3>%s</h3>'
+                '<span class="pill">Coming soon</span></div>' % (badge, name))
+    return ('<a class="exam-tile reveal" href="/mock-exams/%s/">%s<h3>%s</h3>'
+            '<p class="meta">%d mocks · %d questions · %d min</p>'
+            '<p class="price">%s <span>/ $%d</span></p><span class="go">View details</span></a>' % (
+                m["slug"], badge, name, m["mocks"], m["questions"], m["minutes"],
+                fmt_inr(m["price_inr"]), m["price_usd"]))
+
+
+def mock_exams_hub():
+    path = "/mock-exams/"
+    crumbs = [("Home", "/"), ("Mock Exams", path)]
+    tiles = "".join(exam_tile(m) for m in MOCK_EXAMS)
+    item_list = {"@context": "https://schema.org", "@type": "ItemList", "name": "OMNyra Group Certification Mock Exams",
+                 "itemListElement": [{"@type": "ListItem", "position": i + 1, "url": SITE + "/mock-exams/%s/" % m["slug"],
+                                      "name": "%s Mock Exams" % m["code"]} for i, m in enumerate(live_exams())]}
+    body = """{nav}
+<main id="main">
+  {crumbs}
+  <section class="hub-hero container">
+    <h1 class="reveal">Certification Mock Exams</h1>
+    <p class="reveal">Exam-pattern practice tests with every answer explained. Pick your certification to see what's included.</p>
+  </section>
+  <section class="container"><div class="exam-tiles">{tiles}</div></section>
+</main>
+""".format(nav=nav("/mock-exams/"), crumbs=crumbs_html(crumbs), tiles=tiles)
+    return head("Certification Mock Exams | OMNyra Group",
+                "Full-length certification mock exams with timed tests, domain scores and an explanation for every "
+                "answer. AIGP mock exams available now.", path, [item_list, breadcrumb(crumbs)]) + body + footer()
+
+
 # ---------------------------------------------------------------- legal pages
 
 LEGAL = {
