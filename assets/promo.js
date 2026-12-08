@@ -21,7 +21,7 @@
   var VARIANTS = {
     A: { headline: "Don't book your AIGP exam yet.",
          sub: "First find your weak domains with 8 timed mock exams and an explanation for every answer." },
-    B: { headline: "8 full AIGP mock exams. One price.",
+    B: { headline: "8 full AIGP mock exams. From ₹500.",
          sub: "100 questions each, a 165-minute timer and your score by domain, just like exam day." },
     C: { headline: "Sitting the AIGP exam soon?",
          sub: "Practise on 8 full-length mock exams built to the real exam pattern, with every answer explained." }
@@ -66,7 +66,7 @@
     '<text x="100" y="176" fill="#9fd8f0" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="600" text-anchor="middle" letter-spacing="0.5">MOCK EXAMS</text>' +
     "</svg>";
 
-  var waText = "Hi OMNyra, I'd like access to the AIGP Mock Exams (₹1,000 / $12). [ad " + letter + "]";
+  var waText = "Hi OMNyra, I'd like access to the AIGP Mock Exams (6 months ₹1,000 / $12 or 2 months ₹500 / $6). [ad " + letter + "]";
 
   var root, dialog, lastFocus, opened = false;
 
@@ -83,7 +83,7 @@
           '<h2 id="promo-h"></h2>' +
           '<p id="promo-sub" class="promo-sub"></p>' +
           '<ul class="promo-points"><li>100 questions · 165-minute timer</li><li>Score by domain</li><li>Every answer explained</li></ul>' +
-          '<p class="promo-price"><strong>₹1,000</strong> <span>≈ $12 USD · 2 months\' access</span></p>' +
+          '<p class="promo-price"><strong>₹500</strong> <span>2 months · or ₹1,000 for 6 months</span></p>' +
           '<div class="promo-actions">' +
             '<a class="promo-cta" target="_blank" rel="noopener noreferrer">Get Access</a>' +
             '<a class="promo-more" href="' + DETAIL + '">See what\'s included</a>' +

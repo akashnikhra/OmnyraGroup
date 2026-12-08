@@ -158,7 +158,8 @@ MOCK_EXAMS = [
     {
         "slug": "aigp", "code": "AIGP", "full_name": "AI Governance Professional", "status": "live",
         "mocks": 8, "questions": 100, "minutes": 165, "pass_percent": 70,
-        "price_inr": 1000, "price_usd": 12,
+        # Plans: longest first; the first one is shown as "Best value".
+        "plans": [{"months": 6, "inr": 1000, "usd": 12}, {"months": 2, "inr": 500, "usd": 6}],
         "disclaimer": "OMNyra mock exams are independent practice material and are not affiliated with or endorsed "
                       "by the IAPP. AIGP is a trademark of the IAPP.",
         "desc": "Full-length AIGP practice exams in the real exam pattern, with an explanation for every answer.",
@@ -168,11 +169,12 @@ MOCK_EXAMS = [
             "Score by domain, so you know exactly what to revise",
             "An explanation for every answer",
             "Retake any mock as often as you like",
-            "New AIGP mocks added during your 2 months are included",
+            "New AIGP mocks added during your access are included",
         ],
         "faqs": [
             ("How long does access last?",
-             "You get 2 months of access, counted from the day your exam portal invite is sent."),
+             "Choose 6 months (₹1,000) or 2 months (₹500). Access is counted from the day your exam portal "
+             "invite is sent."),
             ("How soon do I get access?",
              "Once your payment is confirmed in the chat, our team sends the portal invite to the email you share."),
             ("I'm outside India. Can I still get access?",
@@ -630,6 +632,24 @@ def fmt_inr(n):
     return "₹{:,}".format(n)
 
 
+def cheapest(m):
+    return min(m["plans"], key=lambda x: x["inr"])
+
+
+def plan_wa(m, plan):
+    return wa_link("Hi OMNyra, I'd like the %d-month access to the %s Mock Exams (%s / $%d)." % (
+        plan["months"], m["code"], fmt_inr(plan["inr"]), plan["usd"]))
+
+
+def plan_card(m, plan, best):
+    tag = '<span class="plan-tag">Best value</span>' if best else ""
+    return ('<div class="plan%s">%s<p class="plan-len">%s</p><p class="amount">%s</p><p class="usd">%s</p>'
+            '<a class="btn %s btn-block" href="%s" target="_blank" rel="noopener noreferrer" '
+            'aria-label="Get %d months\' access">Get Access</a></div>') % (
+        " is-best" if best else "", tag, e("%d months' access" % plan["months"]), fmt_inr(plan["inr"]),
+        e("≈ $%d USD" % plan["usd"]), "btn-primary" if best else "btn-ghost", e(plan_wa(m, plan)), plan["months"])
+
+
 def exam_tile(m):
     badge = badge_svg(m["code"], m["full_name"])
     name = "%s Mock Exams" % e(m["code"])
@@ -638,9 +658,9 @@ def exam_tile(m):
                 '<span class="pill">Coming soon</span></div>' % (badge, name))
     return ('<a class="exam-tile reveal" href="/mock-exams/%s/">%s<h3>%s</h3>'
             '<p class="meta">%d mocks · %d questions · %d min</p>'
-            '<p class="price">%s <span>/ $%d</span></p><span class="go">View details</span></a>' % (
+            '<p class="price">From %s <span>/ $%d</span></p><span class="go">View details</span></a>' % (
                 m["slug"], badge, name, m["mocks"], m["questions"], m["minutes"],
-                fmt_inr(m["price_inr"]), m["price_usd"]))
+                fmt_inr(cheapest(m)["inr"]), cheapest(m)["usd"]))
 
 
 def mock_exams_hub():
@@ -677,16 +697,15 @@ def mock_exam_page(m):
     path = "/mock-exams/%s/" % m["slug"]
     code = m["code"]
     crumbs = [("Home", "/"), ("Mock Exams", "/mock-exams/"), (code, path)]
-    inr, usd = fmt_inr(m["price_inr"]), m["price_usd"]
-    wa = wa_link("Hi OMNyra, I'd like access to the %s Mock Exams (%s / $%d)." % (code, inr, usd))
     title = "%s Mock Exams" % code
 
     product = {
         "@context": "https://schema.org", "@type": "Product", "name": title, "description": m["desc"],
         "url": SITE + path, "brand": {"@type": "Brand", "name": "OMNyra Group"},
         "offers": [{"@type": "Offer", "priceCurrency": cur, "price": str(price),
-                    "availability": "https://schema.org/InStock", "url": SITE + path}
-                   for cur, price in (("INR", m["price_inr"]), ("USD", usd))],
+                    "availability": "https://schema.org/InStock", "url": SITE + path,
+                    "name": "%d months' access" % plan["months"]}
+                   for plan in m["plans"] for cur, price in (("INR", plan["inr"]), ("USD", plan["usd"]))],
     }
     faq_schema = {"@context": "https://schema.org", "@type": "FAQPage",
                   "mainEntity": [{"@type": "Question", "name": q,
@@ -708,19 +727,17 @@ def mock_exam_page(m):
       <div>
         <h1 class="reveal">{title}</h1>
         <p class="lead reveal">{desc}</p>
-        <div class="cta-row reveal"><a class="btn btn-primary" href="{wa}" target="_blank" rel="noopener noreferrer">Get Access</a></div>
+        <div class="cta-row reveal"><a class="btn btn-primary" href="#plans">Get Access</a></div>
         <div class="fact-row exam-facts reveal">{facts}</div>
         <h2 class="exam-h reveal">What you get</h2>
         <ul class="exam-list reveal">{includes}</ul>
         <h2 class="exam-h reveal">How to get access</h2>
         <ol class="exam-steps reveal">{steps}</ol>
       </div>
-      <aside class="enrol-card price-box reveal" aria-labelledby="price-h">
+      <aside id="plans" class="enrol-card price-box reveal" aria-labelledby="price-h">
         <div class="price-badge">{badge}</div>
         <h2 id="price-h">All {code} mock exams</h2>
-        <p class="amount">{inr}</p>
-        <p class="usd">{usd_line}</p>
-        <a class="btn btn-primary btn-block" href="{wa}" target="_blank" rel="noopener noreferrer">Get Access</a>
+        <div class="plans">{plans}</div>
         <p class="note">{note}</p>
       </aside>
     </div>
@@ -735,10 +752,12 @@ def mock_exam_page(m):
 </main>
 """.format(nav=nav("/mock-exams/"), crumbs=crumbs_html(crumbs), title=e(title), desc=e(m["desc"]), facts=facts,
            badge=badge_svg(code, m["full_name"]),
-           includes=includes, steps=steps, code=e(code), inr=inr, usd_line=e("≈ $%d USD" % usd), wa=e(wa),
-           note=e("2 months' access · Portal access sent to your email"), faq=faq_html, disclaimer=e(disclaimer))
+           includes=includes, steps=steps, code=e(code),
+           plans="".join(plan_card(m, plan, i == 0) for i, plan in enumerate(m["plans"])),
+           note=e("Portal access sent to your email"), faq=faq_html, disclaimer=e(disclaimer))
     return head("%s — Practice Tests | OMNyra Group" % title,
-                "%s %d full-length mocks, 2 months' access for %s (about $%d)." % (m["desc"], m["mocks"], inr, usd),
+                "%s %d full-length mocks. %s." % (m["desc"], m["mocks"], " or ".join(
+                    "%d months for %s" % (x["months"], fmt_inr(x["inr"])) for x in m["plans"])),
                 path, [product, faq_schema, breadcrumb(crumbs)]) + body + footer()
 
 

@@ -28,7 +28,7 @@ Empowering Careers. Securing the Future.
 
 ## Mock exams
 - [Certification mock exams](https://omnyragroup.online/mock-exams/): Timed, exam-pattern practice tests with explained answers.
-- [AIGP mock exams](https://omnyragroup.online/mock-exams/aigp/): 8 full-length mocks (100 questions, 165 minutes each), 2 months' access for ₹1,000 (about $12). Independent practice material, not affiliated with the IAPP.
+- [AIGP mock exams](https://omnyragroup.online/mock-exams/aigp/): 8 full-length mocks (100 questions, 165 minutes each), 6 months' access for ₹1,000 (about $12) or 2 months for ₹500 (about $6). Independent practice material, not affiliated with the IAPP.
 
 ## Resources
 - [Guides hub](https://omnyragroup.online/resources/): Cybersecurity careers, incidents and controls.

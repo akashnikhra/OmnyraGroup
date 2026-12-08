@@ -41,9 +41,10 @@ class PromoAssetTests(unittest.TestCase):
     def test_promo_js_offer_matches_config(self):
         js = read("assets/promo.js")
         a = next(m for m in b.MOCK_EXAMS if m["slug"] == "aigp")
-        self.assertIn("₹1,000", js)
-        self.assertIn("$%d" % a["price_usd"], js)
-        self.assertIn("2 months", js)
+        for plan in a["plans"]:
+            self.assertIn(b.fmt_inr(plan["inr"]), js)
+            self.assertIn("$%d" % plan["usd"], js)
+            self.assertIn("%d months" % plan["months"], js)
         self.assertIn("Get Access", js)
         self.assertIn("https://wa.me/919063370816", js)
         self.assertIn("/mock-exams/aigp/", js)
