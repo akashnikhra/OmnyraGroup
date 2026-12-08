@@ -96,5 +96,15 @@ class AdminPageTests(unittest.TestCase):
         self.assertIn("email,exam_code,access_months", self.h)
 
 
+class DeployTests(unittest.TestCase):
+    def test_invite_email_skips_expired_access(self):
+        ts = read("supabase/functions/send-invites/index.ts")
+        self.assertIn('.select("id,email,exam_code,exam_id,status,access_expires_at")', ts)
+        self.assertIn("skipped_access_expired", ts)
+
+    def test_setup_doc_lists_v4(self):
+        self.assertIn("migration_exam_access_v4.sql", read("SUPABASE_SETUP.md"))
+
+
 if __name__ == "__main__":
     unittest.main()

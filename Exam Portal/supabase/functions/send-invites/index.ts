@@ -119,7 +119,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       // Re-read per invite so a resend-after-recreate sees fresh state.
       const { data: fresh } = await svc
         .from("exam_invites")
-        .select("id,email,exam_code,exam_id,status")
+        .select("id,email,exam_code,exam_id,status,access_expires_at")
         .eq("id", inv.id)
         .maybeSingle();
       const current = fresh ?? inv;
@@ -127,6 +127,12 @@ Deno.serve(async (req: Request): Promise<Response> => {
       try {
         if (current.status === "revoked") {
           results.push({ id: current.id, email: String(current.email), status: "skipped_revoked" });
+          continue;
+        }
+        // Per-student access window (migration v4): no mail once access has ended.
+        const accessEnd = (current as { access_expires_at?: string | null }).access_expires_at;
+        if (accessEnd && new Date(accessEnd).getTime() <= Date.now()) {
+          results.push({ id: current.id, email: String(current.email), status: "skipped_access_expired" });
           continue;
         }
         const { data: code } = await svc
