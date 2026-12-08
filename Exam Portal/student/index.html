@@ -111,6 +111,7 @@
   </div>
 
   <script src="../assets/config.js"></script>
+  <script src="../assets/access.js"></script>
   <script src="../assets/portal.js"></script>
   <script type="module">
     import "../assets/remote.js";
@@ -312,6 +313,12 @@
             renderProgress([], null);
             return;
           }
+          // Per-student access window (2 or 6 months): show when it ends.
+          try {
+            const until = await R.myAccessUntil();
+            if (until) document.getElementById('sessionLine').textContent +=
+              " Access until " + window.OmnyraAccess.fmtDate(until) + ".";
+          } catch (e) { console.warn("[portal] access-until skipped:", e); }
         } catch (e) {
           const timeout = /TIMEOUT/.test((e && e.message) || "");
           document.getElementById('catalogMeta').textContent = (timeout ? 'Access check timed out.' : 'Could not verify exam access.') + ' [build ' + BUILD + ']';

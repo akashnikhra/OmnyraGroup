@@ -17,6 +17,12 @@ student access: `exam_codes` + `exam_invites`, anon-safe
 `NOT_INVITED` guard inside `start_attempt`).
 Then paste **`supabase/migration_exam_access_v3.sql`** → Run (adds
 `exam_invites.emailed_at` for invite-mail tracking). Safe to re-run.
+Then paste **`supabase/migration_exam_access_v4.sql`** → Run (adds
+`exam_invites.access_expires_at`: the per-student 2- or 6-month access
+window set in Admin → Access; existing invites stay "no limit"). Run it
+**before** deploying the portal pages that use it. Safe to re-run.
+To stop invite emails going to students whose access has ended, redeploy
+the mail function afterwards: `supabase functions deploy send-invites`.
 
 ## 3. Enable password auth + your Gmail sender
 1. Authentication → Providers → enable **Email** (keep magic-link for

@@ -261,18 +261,27 @@ async function claimInvites() {
   return data || 0;
 }
 
-/* Exams this signed-in student may take (invite rows, live codes only). */
+/* Exams this signed-in student may take: live invites (code active, access not
+ * ended), plus any exam with an attempt still in progress — start_attempt lets a
+ * student resume and submit after their access ends, so the pages must too. */
 async function myExamIds() {
   const sb = needSb();
   const { data: { user } } = await sb.auth.getUser();
   if (!user || !user.email) return [];
   const { data: inv, error: e1 } = await sb.from("exam_invites")
-    .select("exam_id,exam_code")
+    .select("exam_id,exam_code,access_expires_at")
     .eq("email", user.email)
     .neq("status", "revoked");
   if (e1) throw e1;
-  const rows = inv || [];
-  if (!rows.length) return [];
+  // Per-student access window (migration v4): ended invites unlock nothing.
+  const rows = (inv || []).filter(r => !r.access_expires_at || new Date(r.access_expires_at).getTime() > Date.now());
+  const ids = new Set();
+  const { data: open, error: e3 } = await sb.from("attempts")
+    .select("exam_id")
+    .eq("student_id", user.id)
+    .in("status", ["created", "in-progress", "autosaved"]);
+  if (!e3) (open || []).forEach(a => ids.add(a.exam_id));
+  if (!rows.length) return [...ids];
   const wanted = [...new Set(rows.map(r => r.exam_code))];
   const { data: codeRows, error: e2 } = await sb.from("exam_codes")
     .select("code,active,expires_at")
@@ -286,12 +295,40 @@ async function myExamIds() {
       .filter(c => c.active !== false && (!c.expires_at || new Date(c.expires_at).getTime() > Date.now()))
       .map(c => c.code));
   }
-  const ids = new Set();
   rows.forEach(r => {
     if (live && !live.has(r.exam_code)) return;
     ids.add(r.exam_id);
   });
   return [...ids];
+}
+
+/* Latest access end among this student's live invites; null = no limit or none. */
+async function myAccessUntil() {
+  const rows = await myOwnInvites();
+  const live = rows.filter(r => !r.access_expires_at || new Date(r.access_expires_at).getTime() > Date.now());
+  if (!live.length || live.some(r => !r.access_expires_at)) return null;
+  return live.map(r => r.access_expires_at).sort().pop();
+}
+
+/* If every non-revoked invite of this student has ended, the latest end date; else null. */
+async function myExpiredAccess() {
+  const rows = await myOwnInvites();
+  if (!rows.length) return null;
+  const now = Date.now();
+  if (rows.some(r => !r.access_expires_at || new Date(r.access_expires_at).getTime() > now)) return null;
+  return rows.map(r => r.access_expires_at).sort().pop();
+}
+
+async function myOwnInvites() {
+  const sb = needSb();
+  const { data: { user } } = await sb.auth.getUser();
+  if (!user || !user.email) return [];
+  const { data, error } = await sb.from("exam_invites")
+    .select("exam_id,access_expires_at")
+    .eq("email", user.email)
+    .neq("status", "revoked");
+  if (error) throw error;
+  return data || [];
 }
 
 async function myInvites() {
@@ -359,7 +396,7 @@ async function listInvitesAdmin({ code, examId, search, limit } = {}) {
   const sb = needSb();
   if (!(await isAdmin())) throw notAdminError();
   let q = sb.from("exam_invites")
-    .select("id,email,exam_code,exam_id,status,emailed_at,created_at,updated_at")
+    .select("id,email,exam_code,exam_id,status,emailed_at,access_expires_at,created_at,updated_at")
     .order("created_at", { ascending: false })
     .limit(limit || 1000);
   if (code) q = q.eq("exam_code", normalizeCode(code));
@@ -394,10 +431,14 @@ async function addInvites(rows) {
     if (!code) { errors.push({ id: tag, msg: "exam_code is required (create the code first)" }); return; }
     const c = byCode[code];
     if (!c) { errors.push({ id: tag, msg: 'unknown exam_code "' + code + '"' }); return; }
-    clean.push({
+    const row = {
       email, exam_code: code, exam_id: c.exam_id, status: "invited",
       created_by: (user && user.id) || null, updated_at: new Date().toISOString()
-    });
+    };
+    // access_expires_at: ISO = ends then, null = no limit, undefined = leave as is
+    // (omitted from the upsert so a re-invite never wipes an existing end date).
+    if (r.access_expires_at !== undefined) row.access_expires_at = r.access_expires_at;
+    clean.push(row);
   });
   if (errors.length) { const e = new Error("INVITE_ROWS_INVALID"); e.code = "INVITE_ROWS_INVALID"; e.rows = errors; throw e; }
   // Chunked upserts (email, exam_code) — re-invites refresh, never duplicate.
@@ -407,6 +448,36 @@ async function addInvites(rows) {
     if (error) throw error;
   }
   return { count: clean.length };
+}
+
+/* Invites (email, status, end date) for specific emails, straight from the
+ * database — the admin list only loads the latest 1000 rows, so end-date
+ * matching for older students must not rely on it. */
+async function invitesForEmails(emails) {
+  const sb = needSb();
+  if (!(await isAdmin())) throw notAdminError();
+  const list = [...new Set((emails || []).map(e => String(e || "").trim().toLowerCase()).filter(Boolean))];
+  const out = [];
+  for (let i = 0; i < list.length; i += 100) {
+    const { data, error } = await sb.from("exam_invites")
+      .select("email,status,access_expires_at")
+      .in("email", list.slice(i, i + 100));
+    if (error) throw error;
+    out.push(...(data || []));
+  }
+  return out;
+}
+
+/* Set one new access end date on several invites (Extend button). */
+async function extendInvites(ids, iso) {
+  const sb = needSb();
+  if (!(await isAdmin())) throw notAdminError();
+  if (!ids || !ids.length) { const e = new Error("NO_INVITES"); e.code = "NO_INVITES"; throw e; }
+  const { error } = await sb.from("exam_invites")
+    .update({ access_expires_at: iso, updated_at: new Date().toISOString() })
+    .in("id", ids);
+  if (error) throw error;
+  return { count: ids.length };
 }
 
 async function setInviteStatus(id, status) {
@@ -634,9 +705,9 @@ window.OmnyraRemote = {
   sendLink, handleCallback, getSession, signOut, getProfile, isAdmin,
   isAdminEmail, adminAllowlist, requireStudent, requireAdmin,
   checkInvite, validateInvite, signUpWithPassword, signInWithPassword, resendConfirmation, claimInvites,
-  myExamIds, myInvites,
+  myExamIds, myInvites, myAccessUntil, myExpiredAccess,
   listExamCodes, createExamCode, setExamCodeActive,
-  listInvitesAdmin, addInvites, setInviteStatus, normalizeCode, sendInviteEmails,
+  listInvitesAdmin, invitesForEmails, addInvites, extendInvites, setInviteStatus, normalizeCode, sendInviteEmails,
   listExams, listExamsAdmin, getQuestions,
   startAttempt, getAttemptById, getActiveAttempt, saveAnswers, loadAnswers, submitAttempt, getReview, getProgress,
   publishExam, setExamStatus, listStudentProgress
