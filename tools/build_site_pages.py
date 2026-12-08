@@ -194,15 +194,24 @@ def live_exams():
 def badge_svg(code, full_name):
     """Hexagon tile art: navy hexagon, white outline, red band. Our own design, no certifier marks."""
     size = 40 if len(code) <= 5 else (34 if len(code) <= 6 else 28)
+    # Names longer than ~16 chars overflow the hexagon's upper half: split at the last space.
+    if len(full_name) > 16 and " " in full_name:
+        first, second = full_name.rsplit(" ", 1)
+        lines = [(66, first), (86, second)]
+    else:
+        lines = [(80, full_name)]
+    name_svg = "".join(
+        '<text x="100" y="%d" fill="#ffffff" font-family="Inter,Arial,sans-serif" font-size="15" '
+        'font-weight="600" text-anchor="middle">%s</text>' % (y, e(t)) for y, t in lines)
     return (
         '<svg class="exam-badge" viewBox="0 0 200 220" role="img" aria-label="%s mock exams">'
         '<polygon points="100,6 190,56 190,164 100,214 10,164 10,56" fill="#ffffff"/>'
         '<polygon points="100,16 181,61 181,159 100,204 19,159 19,61" fill="#0b2545"/>'
         '<rect x="6" y="104" width="188" height="50" fill="#e11d2e"/>'
-        '<text x="100" y="78" fill="#ffffff" font-family="Inter,Arial,sans-serif" font-size="15" font-weight="600" text-anchor="middle">%s</text>'
+        '%s'
         '<text x="100" y="%d" fill="#ffffff" font-family="Inter,Arial,sans-serif" font-size="%d" font-weight="800" text-anchor="middle">%s</text>'
         '<text x="100" y="182" fill="#9fd8f0" font-family="Inter,Arial,sans-serif" font-size="13" font-weight="600" text-anchor="middle" letter-spacing="1">MOCK EXAMS</text>'
-        '</svg>' % (e(code), e(full_name), 129 + size // 3, size, e(code)))
+        '</svg>' % (e(code), name_svg, 129 + size // 3, size, e(code)))
 
 
 def load_homepage_content():
@@ -239,6 +248,7 @@ ICON_LEVEL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V14M10 2
 
 NAV_ITEMS = [
     ("/programs/", "Programs"),
+    ("/mock-exams/", "Mock Exams"),
     ("/#plans", "Plans"),
     ("/resources/", "Resources"),
     ("/#corporate", "For teams"),
@@ -327,6 +337,7 @@ def footer():
         <li><a href="/resources/">Resources</a></li>
         <li><a href="/#corporate">Corporate training</a></li>
         <li><a href="/#testimonials">Reviews</a></li>
+        <li><a href="/mock-exams/">Mock exams</a></li>
         <li><a href="/Exam%20Portal/">Student exam portal</a></li>
       </ul></div>
       <div><h2>Legal</h2><ul>
@@ -942,6 +953,9 @@ def main():
     for p in PROGRAMS:
         write("programs/%s/index.html" % p["slug"], program_page(p))
     write("programs/index.html", hub_page())
+    write("mock-exams/index.html", mock_exams_hub())
+    for m in live_exams():
+        write("mock-exams/%s/index.html" % m["slug"], mock_exam_page(m))
     for slug in LEGAL:
         write("%s/index.html" % slug, legal_page(slug))
     write("resources/index.html", resources_hub())

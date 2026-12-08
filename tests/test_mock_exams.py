@@ -37,6 +37,12 @@ class ConfigTests(unittest.TestCase):
         self.assertIn("MOCK EXAMS", s)
         self.assertNotIn("iapp", s.lower())
 
+    def test_badge_wraps_long_name(self):
+        s = b.badge_svg("AIGP", "AI Governance Professional")
+        self.assertIn(">AI Governance</text>", s)
+        self.assertIn(">Professional</text>", s)
+        self.assertIn(">Lead Auditor</text>", b.badge_svg("ISO 27001", "Lead Auditor"))
+
 
 NO_PAYMENT_WORDS = r"\bupi\b|pay by|buy on whatsapp"
 
@@ -80,6 +86,14 @@ class DetailTests(unittest.TestCase):
         wa = b.wa_link("Hi OMNyra, I'd like access to the AIGP Mock Exams (₹1,000 / $12).")
         self.assertEqual(unquote(wa.split("text=", 1)[1]),
                          "Hi OMNyra, I'd like access to the AIGP Mock Exams (₹1,000 / $12).")
+
+
+class WiringTests(unittest.TestCase):
+    def test_nav_and_footer(self):
+        self.assertIn(("/mock-exams/", "Mock Exams"), b.NAV_ITEMS)
+        self.assertEqual(b.NAV_ITEMS.index(("/mock-exams/", "Mock Exams")),
+                         b.NAV_ITEMS.index(("/programs/", "Programs")) + 1)
+        self.assertIn('href="/mock-exams/"', b.footer())
 
 
 if __name__ == "__main__":
