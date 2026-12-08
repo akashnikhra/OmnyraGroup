@@ -90,7 +90,8 @@ class DetailTests(unittest.TestCase):
         p = b.mock_exam_page(aigp())
         p = p[p.index('<div class="plans">'):]
         six = p.index("6 months&#x27; access")
-        self.assertLess(p.index("Best value"), six)
+        self.assertLess(six, p.index("Best value"))
+        self.assertLess(p.index("Best value"), p.index("2 months&#x27; access"))
         self.assertLess(six, p.index("2 months&#x27; access"))
 
     def test_wa_prefill_keeps_rupee_and_apostrophe(self):

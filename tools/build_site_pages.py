@@ -643,10 +643,10 @@ def plan_wa(m, plan):
 
 def plan_card(m, plan, best):
     tag = '<span class="plan-tag">Best value</span>' if best else ""
-    return ('<div class="plan%s">%s<p class="plan-len">%s</p><p class="amount">%s</p><p class="usd">%s</p>'
+    return ('<div class="plan%s"><p class="plan-len">%s%s</p><p class="amount">%s</p><p class="usd">%s</p>'
             '<a class="btn %s btn-block" href="%s" target="_blank" rel="noopener noreferrer" '
             'aria-label="Get %d months\' access">Get Access</a></div>') % (
-        " is-best" if best else "", tag, e("%d months' access" % plan["months"]), fmt_inr(plan["inr"]),
+        " is-best" if best else "", e("%d months' access" % plan["months"]), tag, fmt_inr(plan["inr"]),
         e("≈ $%d USD" % plan["usd"]), "btn-primary" if best else "btn-ghost", e(plan_wa(m, plan)), plan["months"])
 
 
