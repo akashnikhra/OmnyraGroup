@@ -296,6 +296,7 @@ def head(title, description, canonical_path, schema_blocks):
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/site.css">
+  <link rel="stylesheet" href="/assets/promo.css">
   {schema}
 </head>
 <body>
@@ -305,9 +306,12 @@ def head(title, description, canonical_path, schema_blocks):
 
 
 def nav(current=None):
-    links = "".join(
-        '<a href="%s"%s>%s</a>' % (href, ' aria-current="page"' if href == current else "", e(label))
-        for href, label in NAV_ITEMS)
+    def link(href, label):
+        cur = ' aria-current="page"' if href == current else ""
+        if href == "/mock-exams/":  # highlighted with a "New" chip until the store is established
+            return '<a class="nav-hot" href="%s"%s>%s<span class="nav-new">New</span></a>' % (href, cur, e(label))
+        return '<a href="%s"%s>%s</a>' % (href, cur, e(label))
+    links = "".join(link(href, label) for href, label in NAV_ITEMS)
     return """<header class="site-nav">
   <div class="container">
     <a class="brand" href="/" aria-label="OMNyra Group home"><img data-logo src="/Website/img/Monochrome_white-transparent.png" alt="OMNyra Group" width="1792" height="705"></a>
@@ -359,6 +363,7 @@ def footer():
 </footer>
 <a class="wa-float" href="{wa}" target="_blank" rel="noopener noreferrer" aria-label="Chat with OMNyra on WhatsApp">{icon}<span>Chat with us</span></a>
 <script src="/assets/site.js" defer></script>
+<script src="/assets/promo.js" defer></script>
 </body>
 </html>
 """.format(progs=progs, email=EMAIL, wa=e(wa), li=LINKEDIN, icon=ICON_WA)
