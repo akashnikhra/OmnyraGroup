@@ -58,6 +58,9 @@ class PromoAssetTests(unittest.TestCase):
         self.assertRegex(js, r"DISMISS_DAYS\s*=\s*7\b")
         self.assertRegex(js, r"DELAY_MS\s*=\s*10000\b")
         self.assertRegex(js, r"SCROLL_RATIO\s*=\s*0\.25\b")
+        # the delay counts from when the page started opening, not from when this
+        # deferred script ran (the homepage takes ~4s to parse plus a long 3D start-up)
+        self.assertIn("Math.max(0, DELAY_MS - sinceOpen())", js)
         self.assertEqual(len(re.findall(r"\bheadline:", js)), 3)
 
 

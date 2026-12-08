@@ -147,6 +147,13 @@
     track("dismiss_" + how);
   }
 
+  // Milliseconds since the page started opening. This script is deferred, so on
+  // the homepage it runs ~4 s in; counting from here keeps the delay at DELAY_MS
+  // from when the visitor arrived, not from when the page finished parsing.
+  function sinceOpen() {
+    return window.performance && performance.now ? performance.now() : 0;
+  }
+
   var timer;
   function onScroll() {
     var doc = document.documentElement;
@@ -164,7 +171,7 @@
 
   function arm() {
     if (forced) { open("forced"); return; }
-    timer = setTimeout(function () { open("timer"); }, DELAY_MS);
+    timer = setTimeout(function () { open("timer"); }, Math.max(0, DELAY_MS - sinceOpen()));
     window.addEventListener("scroll", onScroll, { passive: true });
     if (window.matchMedia && window.matchMedia("(pointer: fine)").matches) document.addEventListener("mouseout", onExit);
   }
