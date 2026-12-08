@@ -32,8 +32,9 @@
   }
 
   /* End date already given to this email: latest end among its non-revoked
-   * invites; null if any of them has no limit; undefined if it has none. */
-  function existingEnd(invites, email) {
+   * invites; null if any of them has no limit; undefined if it has none or
+   * that end has already passed (a renewal needs a fresh duration). */
+  function existingEnd(invites, email, now) {
     var key = String(email || "").trim().toLowerCase();
     var mine = (invites || []).filter(function (r) {
       return String(r.email || "").toLowerCase() === key && r.status !== "revoked";
@@ -45,6 +46,7 @@
       if (v == null) return null;
       if (best === undefined || new Date(v) > new Date(best)) best = v;
     }
+    if (new Date(best).getTime() <= (now || new Date()).getTime()) return undefined;
     return best;
   }
 

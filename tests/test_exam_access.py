@@ -68,5 +68,33 @@ class ClientTests(unittest.TestCase):
         self.assertIn("Access until", home)
 
 
+class AdminPageTests(unittest.TestCase):
+    def setUp(self):
+        self.h = read("admin/access.html")
+
+    def test_loads_helper_and_has_duration_field(self):
+        self.assertIn('<script src="../assets/access.js"></script>', self.h)
+        self.assertIn('<select id="oneMonths">', self.h)
+        for v in ('value="2"', 'value="6"', 'value="none"'):
+            self.assertIn(v, self.h)
+        self.assertIn("Pick an access duration.", self.h)
+
+    def test_bulk_column_and_errors(self):
+        self.assertIn("access_months", self.h)
+        self.assertIn("access_months must be 2, 6 or none", self.h)
+        self.assertIn("access_months required for a new student", self.h)
+
+    def test_list_column_and_extend(self):
+        self.assertIn("<th>Access until</th>", self.h)
+        self.assertIn("data-extend", self.h)
+        self.assertIn("R.extendInvites(", self.h)
+        self.assertIn('colspan="8"', self.h)
+        self.assertNotIn('colspan="7"', self.h)
+
+    def test_template_has_months_column(self):
+        self.assertIn("email,exam_code,access_months", read("questions/template-invites.csv"))
+        self.assertIn("email,exam_code,access_months", self.h)
+
+
 if __name__ == "__main__":
     unittest.main()

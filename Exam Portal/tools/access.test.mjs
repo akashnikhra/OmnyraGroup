@@ -33,6 +33,8 @@ test("existingEnd", () => {
   assert.equal(A.existingEnd(rows, "A@x.com "), "2027-06-08T00:00:00.000Z");
   assert.equal(A.existingEnd(rows, "c@x.com"), undefined);
   assert.equal(A.existingEnd([...rows, { email: "a@x.com", status: "invited", access_expires_at: null }], "a@x.com"), null);
+  // an end date already in the past is not reused (admin must pick a new duration)
+  assert.equal(A.existingEnd(rows, "a@x.com", d("2027-07-01T00:00:00Z")), undefined);
 });
 
 test("resolveExpiry", () => {

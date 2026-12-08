@@ -1,10 +1,14 @@
 # OMNyra Exam Portal — student invite upload template
-# One row per student. exam_code is MANDATORY and must already exist (Admin → Access → create code first).
+# One row per student per exam code. exam_code is MANDATORY and must already exist (Admin → Access → create code first).
 # Columns (exact header, UTF-8, comma delimiter):
-#   email,exam_code
+#   email,exam_code,access_months
 # - email: student email (must be valid; duplicates per code are merged)
-# - exam_code: batch code bound to exactly ONE exam, e.g. GRC-AUG-01 (case-insensitive, stored UPPER)
+# - exam_code: batch code bound to exactly ONE exam, e.g. AIGP-M1 (case-insensitive, stored UPPER)
+# - access_months: 2 or 6 (the plan bought), or none for no limit.
+#   Leave blank to reuse the end date this student already has (from the portal or an earlier row in this file).
+#   A new student needs a value on their first row.
 # Lines starting with # and blank lines are ignored.
-email,exam_code
-student1@example.com,GRC-AUG-01
-student2@example.com,GRC-AUG-01
+email,exam_code,access_months
+student1@example.com,AIGP-M1,6
+student1@example.com,AIGP-M2,
+student2@example.com,AIGP-M1,2
