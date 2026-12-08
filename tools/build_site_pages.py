@@ -646,6 +646,81 @@ def mock_exams_hub():
                 "answer. AIGP mock exams available now.", path, [item_list, breadcrumb(crumbs)]) + body + footer()
 
 
+ACCESS_STEPS = [
+    "Tap Get Access to chat with our team",
+    "Complete your payment with our team",
+    "Share the email you want to use",
+    "Get your exam portal invite",
+]
+
+
+def mock_exam_page(m):
+    path = "/mock-exams/%s/" % m["slug"]
+    code = m["code"]
+    crumbs = [("Home", "/"), ("Mock Exams", "/mock-exams/"), (code, path)]
+    inr, usd = fmt_inr(m["price_inr"]), m["price_usd"]
+    wa = wa_link("Hi OMNyra, I'd like access to the %s Mock Exams (%s / $%d)." % (code, inr, usd))
+    title = "%s Mock Exams" % code
+
+    product = {
+        "@context": "https://schema.org", "@type": "Product", "name": title, "description": m["desc"],
+        "url": SITE + path, "brand": {"@type": "Brand", "name": "OMNyra Group"},
+        "offers": [{"@type": "Offer", "priceCurrency": cur, "price": str(price),
+                    "availability": "https://schema.org/InStock", "url": SITE + path}
+                   for cur, price in (("INR", m["price_inr"]), ("USD", usd))],
+    }
+    faq_schema = {"@context": "https://schema.org", "@type": "FAQPage",
+                  "mainEntity": [{"@type": "Question", "name": q,
+                                  "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in m["faqs"]]}
+
+    facts = "".join("<span>%s</span>" % e(f) for f in (
+        "%d mocks" % m["mocks"], "%d questions each" % m["questions"],
+        "%d minutes" % m["minutes"], "%d%% pass mark" % m["pass_percent"]))
+    includes = "".join("<li>%s</li>" % e(i) for i in m["includes"])
+    steps = "".join("<li>%s</li>" % e(s) for s in ACCESS_STEPS)
+    faq_html = "".join('<details><summary>%s</summary><p>%s</p></details>' % (e(q), e(a)) for q, a in m["faqs"])
+    disclaimer = ("OMNyra mock exams are independent practice material and are not affiliated with or endorsed by "
+                  "the IAPP. %s is a trademark of the IAPP." % code) if code == "AIGP" else ""
+
+    body = """{nav}
+<main id="main">
+  {crumbs}
+  <section class="p-hero">
+    <div class="container p-hero-grid">
+      <div>
+        <h1 class="reveal">{title}</h1>
+        <p class="lead reveal">{desc}</p>
+        <div class="fact-row exam-facts reveal">{facts}</div>
+        <h2 class="exam-h reveal">What you get</h2>
+        <ul class="exam-list reveal">{includes}</ul>
+        <h2 class="exam-h reveal">How to get access</h2>
+        <ol class="exam-steps reveal">{steps}</ol>
+      </div>
+      <aside class="enrol-card price-box reveal" aria-labelledby="price-h">
+        <h2 id="price-h">All {code} mock exams</h2>
+        <p class="amount">{inr}</p>
+        <p class="usd">{usd_line}</p>
+        <a class="btn btn-primary btn-block" href="{wa}" target="_blank" rel="noopener noreferrer">Get Access</a>
+        <p class="note">{note}</p>
+      </aside>
+    </div>
+  </section>
+  <section class="band" aria-labelledby="faq-h">
+    <div class="container">
+      <h2 id="faq-h" class="reveal">Questions about {title}</h2>
+      <div class="faq">{faq}</div>
+      <p class="disclaimer">{disclaimer}</p>
+    </div>
+  </section>
+</main>
+""".format(nav=nav("/mock-exams/"), crumbs=crumbs_html(crumbs), title=e(title), desc=e(m["desc"]), facts=facts,
+           includes=includes, steps=steps, code=e(code), inr=inr, usd_line=e("≈ $%d USD" % usd), wa=e(wa),
+           note=e("2 months' access · Portal access sent to your email"), faq=faq_html, disclaimer=e(disclaimer))
+    return head("%s — Practice Tests | OMNyra Group" % title,
+                "%s %d full-length mocks, 2 months' access for %s (about $%d)." % (m["desc"], m["mocks"], inr, usd),
+                path, [product, faq_schema, breadcrumb(crumbs)]) + body + footer()
+
+
 # ---------------------------------------------------------------- legal pages
 
 LEGAL = {

@@ -55,5 +55,32 @@ class HubTests(unittest.TestCase):
         self.assertNotRegex(h.lower(), NO_PAYMENT_WORDS)
 
 
+class DetailTests(unittest.TestCase):
+    def test_detail(self):
+        p = b.mock_exam_page(aigp())
+        self.assertIn('<link rel="canonical" href="https://omnyragroup.online/mock-exams/aigp/">', p)
+        self.assertIn("<title>AIGP Mock Exams — Practice Tests | OMNyra Group</title>", p)
+        self.assertIn(">Get Access<", p)
+        wa = b.wa_link("Hi OMNyra, I'd like access to the AIGP Mock Exams (₹1,000 / $12).")
+        self.assertIn('href="%s"' % b.e(wa), p)
+        for s in ["₹1,000", "≈ $12 USD", "2 months' access · Portal access sent to your email",
+                  "Tap Get Access to chat with our team", "Complete your payment with our team",
+                  "Share the email you want to use", "Get your exam portal invite",
+                  "OMNyra mock exams are independent practice material and are not affiliated with or "
+                  "endorsed by the IAPP. AIGP is a trademark of the IAPP.",
+                  "8 mocks", "165 minutes", "70% pass mark"]:
+            self.assertIn(b.e(s), p)
+        self.assertIn('"priceCurrency":"INR","price":"1000"', p)
+        self.assertIn('"priceCurrency":"USD","price":"12"', p)
+        self.assertIn('"@type":"FAQPage"', p)
+        self.assertNotRegex(p.lower(), NO_PAYMENT_WORDS)
+
+    def test_wa_prefill_keeps_rupee_and_apostrophe(self):
+        from urllib.parse import unquote
+        wa = b.wa_link("Hi OMNyra, I'd like access to the AIGP Mock Exams (₹1,000 / $12).")
+        self.assertEqual(unquote(wa.split("text=", 1)[1]),
+                         "Hi OMNyra, I'd like access to the AIGP Mock Exams (₹1,000 / $12).")
+
+
 if __name__ == "__main__":
     unittest.main()
