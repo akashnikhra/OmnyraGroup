@@ -150,6 +150,60 @@ PROGRAMS = [
     },
 ]
 
+# Certification mock exams sold from /mock-exams/. To add one, append an entry; set status to
+# "live" (gets a detail page and a clickable tile) or "coming_soon" (greyed tile, no page).
+# Copy rule: never name a payment method on these pages; payment is handled by the team in chat.
+MOCK_EXAMS = [
+    {
+        "slug": "aigp", "code": "AIGP", "full_name": "AI Governance Professional", "status": "live",
+        "mocks": 8, "questions": 100, "minutes": 165, "pass_percent": 70,
+        "price_inr": 1000, "price_usd": 12,
+        "desc": "Full-length AIGP practice exams in the real exam pattern, with an explanation for every answer.",
+        "includes": [
+            "8 full-length AIGP mock exams in the exam portal",
+            "Real exam pattern: scenario questions, a 165-minute timer and flag-for-review",
+            "Score by domain, so you know exactly what to revise",
+            "An explanation for every answer",
+            "Retake any mock as often as you like",
+            "New AIGP mocks added during your 2 months are included",
+        ],
+        "faqs": [
+            ("How long does access last?",
+             "You get 2 months of access, counted from the day your exam portal invite is sent."),
+            ("How soon do I get access?",
+             "Once your payment is confirmed in the chat, our team sends the portal invite to the email you share."),
+            ("I'm outside India. Can I still get access?",
+             "Yes. Our team will share payment options in the chat."),
+            ("What is in each mock exam?",
+             "Each mock has 100 scenario-based multiple-choice questions, a 165-minute timer and a 70% pass mark. "
+             "After you finish you see your score by domain and the explanation for every question."),
+            ("Are these the official AIGP exam questions?",
+             "No. They are independent practice questions written to match the AIGP exam pattern."),
+        ],
+    },
+    {"slug": "cipp-e", "code": "CIPP/E", "full_name": "Privacy Professional", "status": "coming_soon"},
+    {"slug": "iso-27001-la", "code": "ISO 27001", "full_name": "Lead Auditor", "status": "coming_soon"},
+    {"slug": "crisc", "code": "CRISC", "full_name": "Risk & Control", "status": "coming_soon"},
+]
+
+
+def live_exams():
+    return [m for m in MOCK_EXAMS if m["status"] == "live"]
+
+
+def badge_svg(code, full_name):
+    """Hexagon tile art: navy hexagon, white outline, red band. Our own design, no certifier marks."""
+    size = 40 if len(code) <= 5 else (34 if len(code) <= 6 else 28)
+    return (
+        '<svg class="exam-badge" viewBox="0 0 200 220" role="img" aria-label="%s mock exams">'
+        '<polygon points="100,6 190,56 190,164 100,214 10,164 10,56" fill="#ffffff"/>'
+        '<polygon points="100,16 181,61 181,159 100,204 19,159 19,61" fill="#0b2545"/>'
+        '<rect x="6" y="104" width="188" height="50" fill="#e11d2e"/>'
+        '<text x="100" y="78" fill="#ffffff" font-family="Inter,Arial,sans-serif" font-size="15" font-weight="600" text-anchor="middle">%s</text>'
+        '<text x="100" y="%d" fill="#ffffff" font-family="Inter,Arial,sans-serif" font-size="%d" font-weight="800" text-anchor="middle">%s</text>'
+        '<text x="100" y="182" fill="#9fd8f0" font-family="Inter,Arial,sans-serif" font-size="13" font-weight="600" text-anchor="middle" letter-spacing="1">MOCK EXAMS</text>'
+        '</svg>' % (e(code), e(full_name), 129 + size // 3, size, e(code)))
+
 
 def load_homepage_content():
     """Pull desc, frameworks, skills, jobs and deliverable from index.html."""
