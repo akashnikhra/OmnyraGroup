@@ -17,7 +17,7 @@ class ConfigTests(unittest.TestCase):
         a = aigp()
         self.assertEqual((a["status"], a["mocks"], a["questions"], a["minutes"], a["pass_percent"]),
                          ("live", 8, 100, 165, 70))
-        self.assertEqual((a["price_inr"], a["price_usd"]), (1000, 12))
+        self.assertEqual([(x["months"], x["inr"], x["usd"]) for x in a["plans"]], [(6, 1000, 12), (2, 500, 6)])
 
     def test_placeholders_coming_soon(self):
         soon = [m["code"] for m in b.MOCK_EXAMS if m["status"] == "coming_soon"]
@@ -57,7 +57,8 @@ class HubTests(unittest.TestCase):
         self.assertNotIn('href="/mock-exams/cipp-e/"', h)
         self.assertIn('"@type":"ItemList"', h)
         self.assertIn('"@type":"BreadcrumbList"', h)
-        self.assertIn("₹1,000", h)
+        self.assertIn("From ₹500", h)
+        self.assertIn("/ $6", h)
         self.assertNotRegex(h.lower(), NO_PAYMENT_WORDS)
 
 
@@ -67,19 +68,30 @@ class DetailTests(unittest.TestCase):
         self.assertIn('<link rel="canonical" href="https://omnyragroup.online/mock-exams/aigp/">', p)
         self.assertIn("<title>AIGP Mock Exams — Practice Tests | OMNyra Group</title>", p)
         self.assertIn(">Get Access<", p)
-        wa = b.wa_link("Hi OMNyra, I'd like access to the AIGP Mock Exams (₹1,000 / $12).")
-        self.assertIn('href="%s"' % b.e(wa), p)
-        for s in ["₹1,000", "≈ $12 USD", "2 months' access · Portal access sent to your email",
+        for months, inr, usd in [(6, "₹1,000", 12), (2, "₹500", 6)]:
+            wa = b.wa_link("Hi OMNyra, I'd like the %d-month access to the AIGP Mock Exams (%s / $%d)." % (months, inr, usd))
+            self.assertIn('href="%s"' % b.e(wa), p)
+            self.assertIn(b.e("%d months' access" % months), p)
+            self.assertIn(b.e("≈ $%d USD" % usd), p)
+        for s in ["₹1,000", "₹500", "Portal access sent to your email",
                   "Tap Get Access to chat with our team", "Complete your payment with our team",
                   "Share the email you want to use", "Get your exam portal invite",
                   "OMNyra mock exams are independent practice material and are not affiliated with or "
                   "endorsed by the IAPP. AIGP is a trademark of the IAPP.",
                   "8 mocks", "165 minutes", "70% pass mark"]:
             self.assertIn(b.e(s), p)
-        self.assertIn('"priceCurrency":"INR","price":"1000"', p)
-        self.assertIn('"priceCurrency":"USD","price":"12"', p)
+        self.assertNotIn("2 months of access, counted", p)
+        for cur, price in [("INR", "1000"), ("USD", "12"), ("INR", "500"), ("USD", "6")]:
+            self.assertIn('"priceCurrency":"%s","price":"%s"' % (cur, price), p)
         self.assertIn('"@type":"FAQPage"', p)
         self.assertNotRegex(p.lower(), NO_PAYMENT_WORDS)
+
+    def test_six_month_plan_marked_best_value(self):
+        p = b.mock_exam_page(aigp())
+        p = p[p.index('<div class="plans">'):]
+        six = p.index("6 months&#x27; access")
+        self.assertLess(p.index("Best value"), six)
+        self.assertLess(six, p.index("2 months&#x27; access"))
 
     def test_wa_prefill_keeps_rupee_and_apostrophe(self):
         from urllib.parse import unquote
@@ -104,8 +116,11 @@ class ReviewFixTests(unittest.TestCase):
         box = box[:box.index("</aside>")]
         self.assertIn('<div class="price-badge">' + b.badge_svg("AIGP", "AI Governance Professional"), box)
 
-    def test_get_access_in_hero_and_price_box(self):
-        self.assertEqual(b.mock_exam_page(aigp()).count(">Get Access<"), 2)
+    def test_get_access_in_hero_and_each_plan(self):
+        p = b.mock_exam_page(aigp())
+        self.assertEqual(p.count(">Get Access<"), 3)
+        self.assertIn('<a class="btn btn-primary" href="#plans">Get Access</a>', p)
+        self.assertIn('id="plans"', p)
 
 
 class WiringTests(unittest.TestCase):
