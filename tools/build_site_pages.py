@@ -716,6 +716,7 @@ def mock_exam_page(m):
         <ol class="exam-steps reveal">{steps}</ol>
       </div>
       <aside class="enrol-card price-box reveal" aria-labelledby="price-h">
+        <div class="price-badge">{badge}</div>
         <h2 id="price-h">All {code} mock exams</h2>
         <p class="amount">{inr}</p>
         <p class="usd">{usd_line}</p>
@@ -733,6 +734,7 @@ def mock_exam_page(m):
   </section>
 </main>
 """.format(nav=nav("/mock-exams/"), crumbs=crumbs_html(crumbs), title=e(title), desc=e(m["desc"]), facts=facts,
+           badge=badge_svg(code, m["full_name"]),
            includes=includes, steps=steps, code=e(code), inr=inr, usd_line=e("≈ $%d USD" % usd), wa=e(wa),
            note=e("2 months' access · Portal access sent to your email"), faq=faq_html, disclaimer=e(disclaimer))
     return head("%s — Practice Tests | OMNyra Group" % title,
