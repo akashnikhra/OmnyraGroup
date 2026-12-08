@@ -152,12 +152,15 @@ PROGRAMS = [
 
 # Certification mock exams sold from /mock-exams/. To add one, append an entry; set status to
 # "live" (gets a detail page and a clickable tile) or "coming_soon" (greyed tile, no page).
+# Every live entry needs a "disclaimer" naming the certifying body it is not affiliated with.
 # Copy rule: never name a payment method on these pages; payment is handled by the team in chat.
 MOCK_EXAMS = [
     {
         "slug": "aigp", "code": "AIGP", "full_name": "AI Governance Professional", "status": "live",
         "mocks": 8, "questions": 100, "minutes": 165, "pass_percent": 70,
         "price_inr": 1000, "price_usd": 12,
+        "disclaimer": "OMNyra mock exams are independent practice material and are not affiliated with or endorsed "
+                      "by the IAPP. AIGP is a trademark of the IAPP.",
         "desc": "Full-length AIGP practice exams in the real exam pattern, with an explanation for every answer.",
         "includes": [
             "8 full-length AIGP mock exams in the exam portal",
@@ -210,7 +213,7 @@ def badge_svg(code, full_name):
         '<rect x="6" y="104" width="188" height="50" fill="#e11d2e"/>'
         '%s'
         '<text x="100" y="%d" fill="#ffffff" font-family="Inter,Arial,sans-serif" font-size="%d" font-weight="800" text-anchor="middle">%s</text>'
-        '<text x="100" y="182" fill="#9fd8f0" font-family="Inter,Arial,sans-serif" font-size="13" font-weight="600" text-anchor="middle" letter-spacing="1">MOCK EXAMS</text>'
+        '<text x="100" y="176" fill="#9fd8f0" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="600" text-anchor="middle" letter-spacing="0.5">MOCK EXAMS</text>'
         '</svg>' % (e(code), name_svg, 129 + size // 3, size, e(code)))
 
 
@@ -690,8 +693,7 @@ def mock_exam_page(m):
     includes = "".join("<li>%s</li>" % e(i) for i in m["includes"])
     steps = "".join("<li>%s</li>" % e(s) for s in ACCESS_STEPS)
     faq_html = "".join('<details><summary>%s</summary><p>%s</p></details>' % (e(q), e(a)) for q, a in m["faqs"])
-    disclaimer = ("OMNyra mock exams are independent practice material and are not affiliated with or endorsed by "
-                  "the IAPP. %s is a trademark of the IAPP." % code) if code == "AIGP" else ""
+    disclaimer = m["disclaimer"]
 
     body = """{nav}
 <main id="main">
@@ -701,6 +703,7 @@ def mock_exam_page(m):
       <div>
         <h1 class="reveal">{title}</h1>
         <p class="lead reveal">{desc}</p>
+        <div class="cta-row reveal"><a class="btn btn-primary" href="{wa}" target="_blank" rel="noopener noreferrer">Get Access</a></div>
         <div class="fact-row exam-facts reveal">{facts}</div>
         <h2 class="exam-h reveal">What you get</h2>
         <ul class="exam-list reveal">{includes}</ul>
