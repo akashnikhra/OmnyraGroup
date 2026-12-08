@@ -9,15 +9,16 @@
 
   function err(code) { var e = new Error(code); e.code = code; return e; }
 
-  /* Calendar months in UTC, clamped to the last day of the target month
-   * (31 Aug + 6 = 28/29 Feb). */
+  /* Calendar months in the browser's local time (the admin's calendar, IST in
+   * practice), clamped to the last day of the target month (31 Aug + 6 = 28/29 Feb).
+   * Local, not UTC: 1 Mar 03:00 IST is 28 Feb in UTC and must still end on 1 May. */
   function addMonths(date, n) {
     var d = new Date(date.getTime());
-    var day = d.getUTCDate();
-    d.setUTCDate(1);
-    d.setUTCMonth(d.getUTCMonth() + n);
-    var last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
-    d.setUTCDate(Math.min(day, last));
+    var day = d.getDate();
+    d.setDate(1);
+    d.setMonth(d.getMonth() + n);
+    var last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    d.setDate(Math.min(day, last));
     return d;
   }
 

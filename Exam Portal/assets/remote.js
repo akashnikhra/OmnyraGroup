@@ -261,7 +261,9 @@ async function claimInvites() {
   return data || 0;
 }
 
-/* Exams this signed-in student may take (invite rows, live codes only). */
+/* Exams this signed-in student may take: live invites (code active, access not
+ * ended), plus any exam with an attempt still in progress — start_attempt lets a
+ * student resume and submit after their access ends, so the pages must too. */
 async function myExamIds() {
   const sb = needSb();
   const { data: { user } } = await sb.auth.getUser();
@@ -273,7 +275,13 @@ async function myExamIds() {
   if (e1) throw e1;
   // Per-student access window (migration v4): ended invites unlock nothing.
   const rows = (inv || []).filter(r => !r.access_expires_at || new Date(r.access_expires_at).getTime() > Date.now());
-  if (!rows.length) return [];
+  const ids = new Set();
+  const { data: open, error: e3 } = await sb.from("attempts")
+    .select("exam_id")
+    .eq("student_id", user.id)
+    .in("status", ["created", "in-progress", "autosaved"]);
+  if (!e3) (open || []).forEach(a => ids.add(a.exam_id));
+  if (!rows.length) return [...ids];
   const wanted = [...new Set(rows.map(r => r.exam_code))];
   const { data: codeRows, error: e2 } = await sb.from("exam_codes")
     .select("code,active,expires_at")
@@ -287,7 +295,6 @@ async function myExamIds() {
       .filter(c => c.active !== false && (!c.expires_at || new Date(c.expires_at).getTime() > Date.now()))
       .map(c => c.code));
   }
-  const ids = new Set();
   rows.forEach(r => {
     if (live && !live.has(r.exam_code)) return;
     ids.add(r.exam_id);
@@ -441,6 +448,24 @@ async function addInvites(rows) {
     if (error) throw error;
   }
   return { count: clean.length };
+}
+
+/* Invites (email, status, end date) for specific emails, straight from the
+ * database — the admin list only loads the latest 1000 rows, so end-date
+ * matching for older students must not rely on it. */
+async function invitesForEmails(emails) {
+  const sb = needSb();
+  if (!(await isAdmin())) throw notAdminError();
+  const list = [...new Set((emails || []).map(e => String(e || "").trim().toLowerCase()).filter(Boolean))];
+  const out = [];
+  for (let i = 0; i < list.length; i += 100) {
+    const { data, error } = await sb.from("exam_invites")
+      .select("email,status,access_expires_at")
+      .in("email", list.slice(i, i + 100));
+    if (error) throw error;
+    out.push(...(data || []));
+  }
+  return out;
 }
 
 /* Set one new access end date on several invites (Extend button). */
@@ -682,7 +707,7 @@ window.OmnyraRemote = {
   checkInvite, validateInvite, signUpWithPassword, signInWithPassword, resendConfirmation, claimInvites,
   myExamIds, myInvites, myAccessUntil, myExpiredAccess,
   listExamCodes, createExamCode, setExamCodeActive,
-  listInvitesAdmin, addInvites, extendInvites, setInviteStatus, normalizeCode, sendInviteEmails,
+  listInvitesAdmin, invitesForEmails, addInvites, extendInvites, setInviteStatus, normalizeCode, sendInviteEmails,
   listExams, listExamsAdmin, getQuestions,
   startAttempt, getAttemptById, getActiveAttempt, saveAnswers, loadAnswers, submitAttempt, getReview, getProgress,
   publishExam, setExamStatus, listStudentProgress

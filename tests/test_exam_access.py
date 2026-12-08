@@ -57,6 +57,9 @@ class ClientTests(unittest.TestCase):
         js = read("assets/remote.js")
         body = js[js.index("async function myExamIds()"):js.index("async function myInvites()")]
         self.assertIn("access_expires_at", body)
+        # an exam with an attempt in progress stays reachable after access ends (server allows resume)
+        self.assertIn('.from("attempts")', body)
+        self.assertIn('["created", "in-progress", "autosaved"]', body)
 
     def test_messages(self):
         self.assertIn("ACCESS_EXPIRED:", read("assets/portal.js"))
@@ -79,6 +82,13 @@ class AdminPageTests(unittest.TestCase):
             self.assertIn(v, self.h)
         self.assertIn("Pick an access duration.", self.h)
 
+    def test_end_dates_looked_up_per_email(self):
+        js = read("assets/remote.js")
+        self.assertRegex(js, r"async function invitesForEmails\(emails\)")
+        self.assertIn("invitesForEmails", js[js.index("window.OmnyraRemote = {"):])
+        # single form and bulk both ask the server, not just the 1000 loaded rows
+        self.assertGreaterEqual(self.h.count("R.invitesForEmails("), 2)
+
     def test_bulk_column_and_errors(self):
         self.assertIn("access_months", self.h)
         self.assertIn("access_months must be 2, 6 or none", self.h)
@@ -88,6 +98,8 @@ class AdminPageTests(unittest.TestCase):
         self.assertIn("<th>Access until</th>", self.h)
         self.assertIn("data-extend", self.h)
         self.assertIn("R.extendInvites(", self.h)
+        # no Extend on revoked or "No limit" rows (would turn unlimited into a date)
+        self.assertIn("const extendBtn = (r.status === 'revoked' || !r.access_expires_at) ? '' :", self.h)
         self.assertIn('colspan="8"', self.h)
         self.assertNotIn('colspan="7"', self.h)
 

@@ -281,11 +281,21 @@
     /* Access duration: when the typed email already has an end date, offer and
        pre-select "Same as existing" so all of one purchase's mocks end together. */
     const monthsSel = document.getElementById('oneMonths');
-    function syncSameOption() {
+    // oneKnown: this email's invites, fetched from the database (not limited to
+    // the 1000 rows loaded in the list below).
+    let oneKnown = [], syncTimer = null;
+    async function syncSameOption() {
+      const email = document.getElementById('oneEmail').value.trim();
+      let rows = [];
+      if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+        try { rows = await R.invitesForEmails([email]); } catch (e) { rows = invites; }
+        if (document.getElementById('oneEmail').value.trim() !== email) return; // typed on; newer lookup wins
+      }
+      oneKnown = rows;
       const prev = monthsSel.querySelector('option[value="same"]');
       const wasSame = monthsSel.value === 'same';
       if (prev) prev.remove();
-      const end = A.existingEnd(invites, document.getElementById('oneEmail').value);
+      const end = A.existingEnd(rows, email);
       if (end) {
         const o = document.createElement('option');
         o.value = 'same';
@@ -296,7 +306,10 @@
         monthsSel.value = '';
       }
     }
-    document.getElementById('oneEmail').addEventListener('input', syncSameOption);
+    document.getElementById('oneEmail').addEventListener('input', () => {
+      clearTimeout(syncTimer);
+      syncTimer = setTimeout(syncSameOption, 350);
+    });
 
     document.getElementById('addOneBtn').addEventListener('click', async () => {
       const err = document.getElementById('oneError'), ok = document.getElementById('oneOk');
@@ -307,7 +320,7 @@
       if (!code) { err.textContent = "Pick an exam code — it is mandatory."; return; }
       const mv = monthsSel.value;
       if (!mv) { err.textContent = "Pick an access duration."; return; }
-      const expiry = mv === 'same' ? A.existingEnd(invites, email)
+      const expiry = mv === 'same' ? A.existingEnd(oneKnown, email)
         : A.resolveExpiry(A.parseMonths(mv), undefined, new Date());
       try {
         await R.addInvites([{ email, exam_code: code, access_expires_at: expiry }]);
@@ -350,7 +363,7 @@
             access_months: String(r.access_months != null ? r.access_months : (r.Access_Months || r.ACCESS_MONTHS || r.months || "")).trim()
           }));
         }
-        validateInviteRows(rows);
+        await validateInviteRows(rows);
       } catch (e) {
         state.rows = []; state.errors = [{ id: 'file', msg: e.message }];
         renderInvitePreview();
@@ -370,7 +383,11 @@
       });
     }
 
-    function validateInviteRows(rows) {
+    async function validateInviteRows(rows) {
+      // End dates for every email in the file, from the database (not the 1000-row list).
+      let known = invites;
+      try { known = await R.invitesForEmails(rows.map(r => r.email)); }
+      catch (e) { console.warn('[access] end-date lookup fell back to loaded list:', e); }
       const errs = [];
       const byCode = {};
       codes.forEach(c => { byCode[c.code] = c; });
@@ -390,7 +407,7 @@
         try { months = A.parseMonths(r.access_months); }
         catch (e) { errs.push({ id: tag, msg: "access_months must be 2, 6 or none" }); return; }
         const em = r.email.trim().toLowerCase();
-        const existing = em in fileEnds ? fileEnds[em] : A.existingEnd(invites, em);
+        const existing = em in fileEnds ? fileEnds[em] : A.existingEnd(known, em);
         let expiry;
         try { expiry = A.resolveExpiry(months, existing, now); }
         catch (e) { errs.push({ id: tag, msg: "access_months required for a new student" }); return; }
@@ -476,7 +493,7 @@
         const emailed = r.emailed_at ? new Date(r.emailed_at).toLocaleDateString() : '—';
         const acc = A.accessLabel(r.access_expires_at);
         const accCell = acc.expired ? P.esc(acc.text) + '<br><span class="badge soon">expired</span>' : P.esc(acc.text);
-        const extendBtn = r.status === 'revoked' ? '' : '<button class="btn btn-outline" data-extend="' + r.id + '">Extend</button> ';
+        const extendBtn = (r.status === 'revoked' || !r.access_expires_at) ? '' : '<button class="btn btn-outline" data-extend="' + r.id + '">Extend</button> ';
         const mailBtn = r.status === 'revoked' ? '' : '<button class="btn btn-outline" data-email="' + r.id + '">Email</button> ';
         const action = r.status === 'revoked'
           ? '<button class="btn btn-outline" data-reinstate="' + r.id + '">Reinstate</button>'

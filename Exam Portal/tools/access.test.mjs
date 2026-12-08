@@ -1,4 +1,6 @@
 // Unit tests for assets/access.js (run: node --test "Exam Portal/tools/access.test.mjs")
+// Admins work in India: run date math under IST so month boundaries are checked there.
+process.env.TZ = "Asia/Kolkata";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -13,6 +15,12 @@ test("addMonths clamps to month end", () => {
   assert.equal(A.addMonths(d("2026-08-31T10:00:00Z"), 6).toISOString(), iso("2027-02-28T10:00:00Z"));
   assert.equal(A.addMonths(d("2027-08-31T10:00:00Z"), 6).toISOString(), iso("2028-02-29T10:00:00Z"));
   assert.equal(A.addMonths(d("2026-01-15T10:00:00Z"), 2).toISOString(), iso("2026-03-15T10:00:00Z"));
+});
+
+test("addMonths counts calendar months in the admin's local time (IST)", () => {
+  // 1 Mar 2027 03:00 IST is still 28 Feb in UTC; +2 months must land on 1 May IST, not 29 Apr.
+  const start = d("2027-02-28T21:30:00Z");
+  assert.equal(A.addMonths(start, 2).toISOString(), iso("2027-04-30T21:30:00Z"));
 });
 
 test("parseMonths", () => {
