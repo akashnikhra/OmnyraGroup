@@ -22,7 +22,8 @@ class ConfigTests(unittest.TestCase):
 
     def test_placeholders_coming_soon(self):
         soon = [m["code"] for m in b.MOCK_EXAMS if m["status"] == "coming_soon"]
-        self.assertEqual(soon, ["CIPP/E", "ISO 27001", "CRISC"])
+        self.assertEqual(soon, ["CIPP/E", "CIPP/US", "CIPM", "ISO 27001", "ISO 42001", "CRISC",
+                                "CISA", "CISM", "CISSP", "CCSP"])
         self.assertEqual([m["slug"] for m in b.live_exams()], ["aigp"])
 
     def test_slugs_url_safe(self):
@@ -54,7 +55,7 @@ class HubTests(unittest.TestCase):
         self.assertIn('<link rel="canonical" href="https://omnyragroup.online/mock-exams/">', h)
         self.assertIn("<title>Certification Mock Exams | OMNyra Group</title>", h)
         self.assertIn('href="/mock-exams/aigp/"', h)
-        self.assertEqual(h.count("Coming soon"), 3)
+        self.assertEqual(h.count("Coming soon"), 10)
         self.assertNotIn('aria-disabled="true"', h)
         self.assertNotIn('<span class="pill">Coming soon</span>', h)
         self.assertNotIn('href="/mock-exams/cipp-e/"', h)
@@ -67,7 +68,7 @@ class HubTests(unittest.TestCase):
 
     def test_coming_soon_tiles_request_on_whatsapp(self):
         h = b.mock_exams_hub()
-        self.assertEqual(h.count(">Request now<"), 3)
+        self.assertEqual(h.count(">Request now<"), 10)
         for m in b.MOCK_EXAMS:
             if m["status"] == "coming_soon":
                 tile = b.exam_tile(m)

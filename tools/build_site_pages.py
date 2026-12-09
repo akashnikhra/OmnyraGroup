@@ -187,8 +187,15 @@ MOCK_EXAMS = [
         ],
     },
     {"slug": "cipp-e", "code": "CIPP/E", "full_name": "Privacy Professional", "status": "coming_soon"},
+    {"slug": "cipp-us", "code": "CIPP/US", "full_name": "Privacy Professional", "status": "coming_soon"},
+    {"slug": "cipm", "code": "CIPM", "full_name": "Privacy Manager", "status": "coming_soon"},
     {"slug": "iso-27001-la", "code": "ISO 27001", "full_name": "Lead Auditor", "status": "coming_soon"},
+    {"slug": "iso-42001-la", "code": "ISO 42001", "full_name": "Lead Auditor", "status": "coming_soon"},
     {"slug": "crisc", "code": "CRISC", "full_name": "Risk & Control", "status": "coming_soon"},
+    {"slug": "cisa", "code": "CISA", "full_name": "Systems Auditor", "status": "coming_soon"},
+    {"slug": "cism", "code": "CISM", "full_name": "Security Manager", "status": "coming_soon"},
+    {"slug": "cissp", "code": "CISSP", "full_name": "Security Professional", "status": "coming_soon"},
+    {"slug": "ccsp", "code": "CCSP", "full_name": "Cloud Security", "status": "coming_soon"},
 ]
 
 
