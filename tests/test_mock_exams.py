@@ -55,7 +55,9 @@ class HubTests(unittest.TestCase):
         self.assertIn('<link rel="canonical" href="https://omnyragroup.online/mock-exams/">', h)
         self.assertIn("<title>Certification Mock Exams | OMNyra Group</title>", h)
         self.assertIn('href="/mock-exams/aigp/"', h)
-        self.assertEqual(h.count("Coming soon"), 10)
+        self.assertNotIn("Coming soon", h)
+        self.assertNotIn("is-soon", h)
+        self.assertEqual(h.count('class="exam-tile is-request"'), 10)
         self.assertNotIn('aria-disabled="true"', h)
         self.assertNotIn('<span class="pill">Coming soon</span>', h)
         self.assertNotIn('href="/mock-exams/cipp-e/"', h)
@@ -78,6 +80,11 @@ class HubTests(unittest.TestCase):
             next(m for m in b.MOCK_EXAMS if m["slug"] == "cipp-e")))
         # live exam keeps its normal tile
         self.assertNotIn("Request now", b.exam_tile(aigp()))
+
+
+    def test_request_tiles_in_full_colour(self):
+        css = open(os.path.join(ROOT, "assets/site.css"), encoding="utf-8").read()
+        self.assertNotIn("grayscale", css)
 
 
 class DetailTests(unittest.TestCase):
