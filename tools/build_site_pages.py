@@ -153,10 +153,13 @@ PROGRAMS = [
 # Certification mock exams sold from /mock-exams/. To add one, append an entry; set status to
 # "live" (gets a detail page and a clickable tile) or "coming_soon" (tile with a WhatsApp Request now button, no page).
 # Every live entry needs a "disclaimer" naming the certifying body it is not affiliated with.
+# Every entry needs a "family" (badge colours, one per certifying body: BADGE_FAMILIES) and its
+# own "icon" (BADGE_ICONS). Badges are our own artwork: never use a certifier's official logo.
 # Copy rule: never name a payment method on these pages; payment is handled by the team in chat.
 MOCK_EXAMS = [
     {
         "slug": "aigp", "code": "AIGP", "full_name": "AI Governance Professional", "status": "live",
+        "family": "aigp", "icon": "spark",
         "mocks": 8, "questions": 100, "minutes": 165, "pass_percent": 70,
         # Plans: longest first; the first one is shown as "Best value".
         "plans": [{"months": 6, "inr": 1000, "usd": 12}, {"months": 2, "inr": 500, "usd": 6}],
@@ -186,16 +189,26 @@ MOCK_EXAMS = [
              "No. They are independent practice questions written to match the AIGP exam pattern."),
         ],
     },
-    {"slug": "cipp-e", "code": "CIPP/E", "full_name": "Privacy Professional", "status": "coming_soon"},
-    {"slug": "cipp-us", "code": "CIPP/US", "full_name": "Privacy Professional", "status": "coming_soon"},
-    {"slug": "cipm", "code": "CIPM", "full_name": "Privacy Manager", "status": "coming_soon"},
-    {"slug": "iso-27001-la", "code": "ISO 27001", "full_name": "Lead Auditor", "status": "coming_soon"},
-    {"slug": "iso-42001-la", "code": "ISO 42001", "full_name": "Lead Auditor", "status": "coming_soon"},
-    {"slug": "crisc", "code": "CRISC", "full_name": "Risk & Control", "status": "coming_soon"},
-    {"slug": "cisa", "code": "CISA", "full_name": "Systems Auditor", "status": "coming_soon"},
-    {"slug": "cism", "code": "CISM", "full_name": "Security Manager", "status": "coming_soon"},
-    {"slug": "cissp", "code": "CISSP", "full_name": "Security Professional", "status": "coming_soon"},
-    {"slug": "ccsp", "code": "CCSP", "full_name": "Cloud Security", "status": "coming_soon"},
+    {"slug": "cipp-e", "code": "CIPP/E", "full_name": "Privacy Professional", "status": "coming_soon",
+     "family": "privacy", "icon": "padlock"},
+    {"slug": "cipp-us", "code": "CIPP/US", "full_name": "Privacy Professional", "status": "coming_soon",
+     "family": "privacy", "icon": "globe"},
+    {"slug": "cipm", "code": "CIPM", "full_name": "Privacy Manager", "status": "coming_soon",
+     "family": "privacy", "icon": "people"},
+    {"slug": "iso-27001-la", "code": "ISO 27001", "full_name": "Lead Auditor", "status": "coming_soon",
+     "family": "iso", "icon": "checklist"},
+    {"slug": "iso-42001-la", "code": "ISO 42001", "full_name": "Lead Auditor", "status": "coming_soon",
+     "family": "iso", "icon": "chip"},
+    {"slug": "crisc", "code": "CRISC", "full_name": "Risk & Control", "status": "coming_soon",
+     "family": "isaca", "icon": "scales"},
+    {"slug": "cisa", "code": "CISA", "full_name": "Systems Auditor", "status": "coming_soon",
+     "family": "isaca", "icon": "magnifier"},
+    {"slug": "cism", "code": "CISM", "full_name": "Security Manager", "status": "coming_soon",
+     "family": "isaca", "icon": "shield"},
+    {"slug": "cissp", "code": "CISSP", "full_name": "Security Professional", "status": "coming_soon",
+     "family": "isc2", "icon": "key"},
+    {"slug": "ccsp", "code": "CCSP", "full_name": "Cloud Security", "status": "coming_soon",
+     "family": "isc2", "icon": "cloud"},
 ]
 
 
@@ -203,27 +216,59 @@ def live_exams():
     return [m for m in MOCK_EXAMS if m["status"] == "live"]
 
 
-def badge_svg(code, full_name):
-    """Hexagon tile art: navy hexagon, white outline, red band. Our own design, no certifier marks."""
+# Badge colours per certifying body (our own palette, no certifier marks or logos).
+# fill = hexagon body, band = strip behind the code, label = "MOCK EXAMS" tint.
+BADGE_FAMILIES = {
+    "aigp":    {"fill": "#0b2545", "band": "#e11d2e", "label": "#9fd8f0"},
+    "privacy": {"fill": "#06302f", "band": "#0f8a7e", "label": "#99f6e4"},
+    "isaca":   {"fill": "#2f1d05", "band": "#c2410c", "label": "#fed7aa"},
+    "isc2":    {"fill": "#241052", "band": "#7c3aed", "label": "#ddd6fe"},
+    "iso":     {"fill": "#062a14", "band": "#15803d", "label": "#bbf7d0"},
+}
+
+# Line icons on a 24x24 grid, drawn in white above the exam name. Our own simple shapes.
+BADGE_ICONS = {
+    "spark": '<path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/>',
+    "padlock": '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+    "globe": '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+    "people": '<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/>'
+              '<path d="M15.5 14.5A5 5 0 0 1 21 20"/>',
+    "checklist": '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 9l2 2 3-3M8 15h8"/>',
+    "chip": '<rect x="7" y="7" width="10" height="10" rx="1"/>'
+            '<path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/>',
+    "scales": '<path d="M12 3v18M7 21h10M5 7h14M5 7l-3 6a3 3 0 0 0 6 0zM19 7l-3 6a3 3 0 0 0 6 0z"/>',
+    "magnifier": '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/>',
+    "shield": '<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/>',
+    "key": '<circle cx="8" cy="12" r="4"/><path d="M12 12h9M18 12v3M21 12v3"/>',
+    "cloud": '<path d="M7 18h10a4 4 0 0 0 .5-8 6 6 0 0 0-11.5 1.5A3.5 3.5 0 0 0 7 18z"/>',
+}
+
+
+def badge_svg(m):
+    """Hexagon tile art in the exam's family colours with its own icon. Our own design, no certifier marks."""
+    code, full_name = m["code"], m["full_name"]
+    fam = BADGE_FAMILIES[m["family"]]
     size = 40 if len(code) <= 5 else (34 if len(code) <= 6 else 28)
     # Names longer than ~16 chars overflow the hexagon's upper half: split at the last space.
     if len(full_name) > 16 and " " in full_name:
         first, second = full_name.rsplit(" ", 1)
-        lines = [(66, first), (86, second)]
+        lines = [(76, first), (93, second)]
     else:
-        lines = [(80, full_name)]
+        lines = [(86, full_name)]
     name_svg = "".join(
         '<text x="100" y="%d" fill="#ffffff" font-family="Inter,Arial,sans-serif" font-size="15" '
         'font-weight="600" text-anchor="middle">%s</text>' % (y, e(t)) for y, t in lines)
+    icon = ('<g transform="translate(86 30) scale(1.17)" fill="none" stroke="#ffffff" stroke-width="1.9" '
+            'stroke-linecap="round" stroke-linejoin="round">%s</g>' % BADGE_ICONS[m["icon"]])
     return (
         '<svg class="exam-badge" viewBox="0 0 200 220" role="img" aria-label="%s mock exams">'
         '<polygon points="100,6 190,56 190,164 100,214 10,164 10,56" fill="#ffffff"/>'
-        '<polygon points="100,16 181,61 181,159 100,204 19,159 19,61" fill="#0b2545"/>'
-        '<rect x="6" y="104" width="188" height="50" fill="#e11d2e"/>'
-        '%s'
+        '<polygon points="100,16 181,61 181,159 100,204 19,159 19,61" fill="%s"/>'
+        '<rect x="6" y="104" width="188" height="50" fill="%s"/>'
+        '%s%s'
         '<text x="100" y="%d" fill="#ffffff" font-family="Inter,Arial,sans-serif" font-size="%d" font-weight="800" text-anchor="middle">%s</text>'
-        '<text x="100" y="176" fill="#9fd8f0" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="600" text-anchor="middle" letter-spacing="0.5">MOCK EXAMS</text>'
-        '</svg>' % (e(code), name_svg, 129 + size // 3, size, e(code)))
+        '<text x="100" y="176" fill="%s" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="600" text-anchor="middle" letter-spacing="0.5">MOCK EXAMS</text>'
+        '</svg>' % (e(code), fam["fill"], fam["band"], icon, name_svg, 129 + size // 3, size, e(code), fam["label"]))
 
 
 def load_homepage_content():
@@ -663,7 +708,7 @@ def request_wa(m):
 
 
 def exam_tile(m):
-    badge = badge_svg(m["code"], m["full_name"])
+    badge = badge_svg(m)
     name = "%s Mock Exams" % e(m["code"])
     if m["status"] != "live":
         return ('<div class="exam-tile is-request">%s<h3>%s</h3>'
@@ -764,7 +809,7 @@ def mock_exam_page(m):
   </section>
 </main>
 """.format(nav=nav("/mock-exams/"), crumbs=crumbs_html(crumbs), title=e(title), desc=e(m["desc"]), facts=facts,
-           badge=badge_svg(code, m["full_name"]),
+           badge=badge_svg(m),
            includes=includes, steps=steps, code=e(code),
            plans="".join(plan_card(m, plan, i == 0) for i, plan in enumerate(m["plans"])),
            note=e("Portal access sent to your email"), faq=faq_html, disclaimer=e(disclaimer))

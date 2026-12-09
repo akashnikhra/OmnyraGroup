@@ -9,8 +9,12 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 import build_site_pages as b  # noqa: E402
 
 
+def exam(slug):
+    return next(m for m in b.MOCK_EXAMS if m["slug"] == slug)
+
+
 def aigp():
-    return next(m for m in b.MOCK_EXAMS if m["slug"] == "aigp")
+    return exam("aigp")
 
 
 class ConfigTests(unittest.TestCase):
@@ -31,19 +35,41 @@ class ConfigTests(unittest.TestCase):
             self.assertRegex(m["slug"], r"^[a-z0-9-]+$")
 
     def test_badge_svg(self):
-        s = b.badge_svg("CIPP/E", "Risk & Control")
+        s = b.badge_svg(dict(exam("crisc"), full_name="Risk & Control"))
         self.assertTrue(s.startswith("<svg"))
-        self.assertIn("#0b2545", s)
-        self.assertIn("#e11d2e", s)
         self.assertIn("Risk &amp; Control", s)
         self.assertIn("MOCK EXAMS", s)
-        self.assertNotIn("iapp", s.lower())
+        # our own artwork only: no certifier names, no external images
+        for word in ("iapp", "isaca", "isc2", "<image", "href"):
+            self.assertNotIn(word, s.lower())
+        # AIGP keeps its navy and red
+        a = b.badge_svg(aigp())
+        self.assertIn("#0b2545", a)
+        self.assertIn("#e11d2e", a)
 
     def test_badge_wraps_long_name(self):
-        s = b.badge_svg("AIGP", "AI Governance Professional")
+        s = b.badge_svg(aigp())
         self.assertIn(">AI Governance</text>", s)
         self.assertIn(">Professional</text>", s)
-        self.assertIn(">Lead Auditor</text>", b.badge_svg("ISO 27001", "Lead Auditor"))
+        self.assertIn(">Lead Auditor</text>", b.badge_svg(exam("iso-27001-la")))
+
+    def test_every_badge_is_distinct(self):
+        for m in b.MOCK_EXAMS:
+            self.assertIn(m["family"], b.BADGE_FAMILIES, m["slug"])
+            self.assertIn(m["icon"], b.BADGE_ICONS, m["slug"])
+        icons = [m["icon"] for m in b.MOCK_EXAMS]
+        self.assertEqual(len(icons), len(set(icons)), "each exam needs its own icon")
+        badges = [b.badge_svg(m) for m in b.MOCK_EXAMS]
+        self.assertEqual(len(badges), len(set(badges)))
+
+    def test_one_colour_family_per_certifying_body(self):
+        fam = {m["code"]: m["family"] for m in b.MOCK_EXAMS}
+        self.assertEqual({fam[c] for c in ("CIPP/E", "CIPP/US", "CIPM")}, {"privacy"})
+        self.assertEqual({fam[c] for c in ("CISA", "CISM", "CRISC")}, {"isaca"})
+        self.assertEqual({fam[c] for c in ("CISSP", "CCSP")}, {"isc2"})
+        self.assertEqual({fam[c] for c in ("ISO 27001", "ISO 42001")}, {"iso"})
+        bands = {b.BADGE_FAMILIES[f]["band"] for f in ("aigp", "privacy", "isaca", "isc2", "iso")}
+        self.assertEqual(len(bands), 5)
 
 
 NO_PAYMENT_WORDS = r"\bupi\b|pay by|buy on whatsapp"
@@ -133,14 +159,14 @@ class ReviewFixTests(unittest.TestCase):
             self.assertIn(b.e(m["disclaimer"]), b.mock_exam_page(m))
 
     def test_badge_label_fits_inside_hexagon(self):
-        s = b.badge_svg("AIGP", "AI Governance Professional")
+        s = b.badge_svg(aigp())
         self.assertIn('y="176" fill="#9fd8f0" font-family="Inter,Arial,sans-serif" font-size="11"', s)
 
     def test_detail_price_box_shows_badge(self):
         p = b.mock_exam_page(aigp())
         box = p[p.index('class="enrol-card price-box'):]
         box = box[:box.index("</aside>")]
-        self.assertIn('<div class="price-badge">' + b.badge_svg("AIGP", "AI Governance Professional"), box)
+        self.assertIn('<div class="price-badge">' + b.badge_svg(aigp()), box)
 
     def test_get_access_in_hero_and_each_plan(self):
         p = b.mock_exam_page(aigp())
