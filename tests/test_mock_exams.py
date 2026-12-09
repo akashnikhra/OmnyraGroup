@@ -1,6 +1,7 @@
 import os
 import sys
 import unittest
+from urllib.parse import quote
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
@@ -54,12 +55,28 @@ class HubTests(unittest.TestCase):
         self.assertIn("<title>Certification Mock Exams | OMNyra Group</title>", h)
         self.assertIn('href="/mock-exams/aigp/"', h)
         self.assertEqual(h.count("Coming soon"), 3)
+        self.assertNotIn('aria-disabled="true"', h)
+        self.assertNotIn('<span class="pill">Coming soon</span>', h)
         self.assertNotIn('href="/mock-exams/cipp-e/"', h)
         self.assertIn('"@type":"ItemList"', h)
         self.assertIn('"@type":"BreadcrumbList"', h)
         self.assertIn("From ₹500", h)
         self.assertIn("/ $6", h)
         self.assertNotRegex(h.lower(), NO_PAYMENT_WORDS)
+
+
+    def test_coming_soon_tiles_request_on_whatsapp(self):
+        h = b.mock_exams_hub()
+        self.assertEqual(h.count(">Request now<"), 3)
+        for m in b.MOCK_EXAMS:
+            if m["status"] == "coming_soon":
+                tile = b.exam_tile(m)
+                self.assertIn(b.e(b.request_wa(m)), tile)
+                self.assertIn('target="_blank" rel="noopener noreferrer"', tile)
+        self.assertIn(quote("Hi OMNyra, I'd like to request the CIPP/E Mock Exams."), b.request_wa(
+            next(m for m in b.MOCK_EXAMS if m["slug"] == "cipp-e")))
+        # live exam keeps its normal tile
+        self.assertNotIn("Request now", b.exam_tile(aigp()))
 
 
 class DetailTests(unittest.TestCase):

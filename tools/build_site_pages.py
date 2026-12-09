@@ -650,12 +650,18 @@ def plan_card(m, plan, best):
         e("≈ $%d USD" % plan["usd"]), "btn-primary" if best else "btn-ghost", e(plan_wa(m, plan)), plan["months"])
 
 
+def request_wa(m):
+    return wa_link("Hi OMNyra, I'd like to request the %s Mock Exams. Please let me know when they're available."
+                   % m["code"])
+
+
 def exam_tile(m):
     badge = badge_svg(m["code"], m["full_name"])
     name = "%s Mock Exams" % e(m["code"])
     if m["status"] != "live":
-        return ('<div class="exam-tile is-soon" aria-disabled="true">%s<h3>%s</h3>'
-                '<span class="pill">Coming soon</span></div>' % (badge, name))
+        return ('<div class="exam-tile is-soon">%s<h3>%s</h3><p class="meta">Coming soon</p>'
+                '<a class="btn btn-ghost" href="%s" target="_blank" rel="noopener noreferrer" '
+                'aria-label="Request %s on WhatsApp">Request now</a></div>' % (badge, name, e(request_wa(m)), name))
     return ('<a class="exam-tile reveal" href="/mock-exams/%s/">%s<h3>%s</h3>'
             '<p class="meta">%d mocks · %d questions · %d min</p>'
             '<p class="price">From %s <span>/ $%d</span></p><span class="go">View details</span></a>' % (
