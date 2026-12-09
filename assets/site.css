@@ -362,9 +362,7 @@ a.exam-tile:hover { text-decoration: none; border-color: var(--accent-line); tra
 .exam-tile .price { font-size: 1.15rem; font-weight: 800; color: var(--text-strong); margin-top: 4px; }
 .exam-tile .price span { font-size: 13px; font-weight: 500; color: var(--muted); }
 .exam-tile .go { margin-top: 6px; font-size: 14px; font-weight: 600; color: var(--accent); }
-.exam-tile.is-soon .exam-badge { filter: grayscale(1); opacity: .5; }
-.exam-tile.is-soon h3 { color: var(--muted); }
-.exam-tile.is-soon .btn { margin-top: 8px; padding: 9px 18px; font-size: 14px; }
+.exam-tile.is-request .btn { margin-top: 8px; padding: 9px 18px; font-size: 14px; }
 .exam-facts { margin-top: 18px; }
 .exam-facts span { padding: 6px 12px; border-radius: 999px; background: var(--accent-soft); border: 1px solid var(--accent-line); color: var(--text-strong); font-weight: 600; }
 .exam-h { font-size: 1.2rem; margin: 30px 0 12px; }

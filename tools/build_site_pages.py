@@ -151,7 +151,7 @@ PROGRAMS = [
 ]
 
 # Certification mock exams sold from /mock-exams/. To add one, append an entry; set status to
-# "live" (gets a detail page and a clickable tile) or "coming_soon" (greyed tile, no page).
+# "live" (gets a detail page and a clickable tile) or "coming_soon" (tile with a WhatsApp Request now button, no page).
 # Every live entry needs a "disclaimer" naming the certifying body it is not affiliated with.
 # Copy rule: never name a payment method on these pages; payment is handled by the team in chat.
 MOCK_EXAMS = [
@@ -666,7 +666,7 @@ def exam_tile(m):
     badge = badge_svg(m["code"], m["full_name"])
     name = "%s Mock Exams" % e(m["code"])
     if m["status"] != "live":
-        return ('<div class="exam-tile is-soon">%s<h3>%s</h3><p class="meta">Coming soon</p>'
+        return ('<div class="exam-tile is-request">%s<h3>%s</h3>'
                 '<a class="btn btn-ghost" href="%s" target="_blank" rel="noopener noreferrer" '
                 'aria-label="Request %s on WhatsApp">Request now</a></div>' % (badge, name, e(request_wa(m)), name))
     return ('<a class="exam-tile reveal" href="/mock-exams/%s/">%s<h3>%s</h3>'
