@@ -339,7 +339,21 @@
     return (map || {})[row.exam_id];
   }
 
-  var api = { MONTHS: MONTHS, addMonths: addMonths, parseMonths: parseMonths, existingEnd: existingEnd,
+  /* Invite links expire after 24 hours (Supabase setting). For a student row from
+   * groupByStudent: "expired" (invited, never logged in, last emailed 24h+ ago or
+   * never emailed), "fresh" (link still usable), "signed-in" (has logged in), or
+   * "none" (revoked / access ended — no email should go out). */
+  var INVITE_LINK_HOURS = 24;
+  function inviteLinkState(student, now) {
+    if (!student) return "none";
+    if (student.status === "registered") return "signed-in";
+    if (student.status !== "invited") return "none";
+    if (!student.emailedAt) return "expired";
+    var age = (now || new Date()).getTime() - new Date(student.emailedAt).getTime();
+    return age >= INVITE_LINK_HOURS * 3600 * 1000 ? "expired" : "fresh";
+  }
+
+  var api = { MONTHS: MONTHS, inviteLinkState: inviteLinkState, addMonths: addMonths, parseMonths: parseMonths, existingEnd: existingEnd,
               resolveExpiry: resolveExpiry, extendEnd: extendEnd, accessLabel: accessLabel, fmtDate: fmtDate,
               AIGP_FAMILY: AIGP_FAMILY, examFamily: examFamily, codesByCode: codesByCode, isLiveInvite: isLiveInvite,
               pickCodeForExam: pickCodeForExam, autoCodeName: autoCodeName, parseEmails: parseEmails,
