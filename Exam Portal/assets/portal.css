@@ -148,10 +148,19 @@ html[data-theme="light"] .card { box-shadow: var(--shadow-md); }
 .btn-danger { background: var(--signal-red); color: #fff; }
 .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
 label.field { display: flex; flex-direction: column; gap: 6px; font-size: .85rem; font-weight: 500; }
-input[type="text"], input[type="email"], input[type="number"], select, textarea {
+input[type="text"], input[type="email"], input[type="password"], input[type="number"], select, textarea {
   font-family: inherit; font-size: .95rem; color: var(--text); background: var(--input-bg);
   border: 1px solid var(--border); border-radius: var(--radius-md); padding: 11px 14px; width: 100%; }
 input:focus, select:focus, textarea:focus { border-color: var(--hex-blue); outline: 2px solid rgba(0,168,232,.35); outline-offset: 0; }
+/* password field with a show/hide eye button */
+.pass-wrap { position: relative; display: block; }
+.pass-wrap input { padding-right: 46px; }
+.pass-toggle { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 34px; height: 34px;
+  display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: var(--radius-md);
+  background: transparent; color: var(--muted); cursor: pointer; }
+.pass-toggle:hover { color: var(--text); background: var(--input-bg); }
+.pass-toggle:focus-visible { outline: 2px solid rgba(0,168,232,.45); }
+.pass-toggle svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; }
 .help { font-size: .8rem; color: var(--muted); font-weight: 400; }
 .error-text { color: var(--signal-red); font-size: .82rem; min-height: 1.2em; }
 
