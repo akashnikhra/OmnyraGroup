@@ -180,5 +180,44 @@ class ReviewFixTests(unittest.TestCase):
         self.assertIn("A.rowCode(", self.h)
 
 
+class DeferredMinorTests(unittest.TestCase):
+    def setUp(self):
+        self.h = read("admin/access.html")
+
+    def test_m1_bulk_uses_shared_email_check(self):
+        self.assertIn("A.isEmail(em)", self.h)
+
+    def test_m2_write_path_skips_revoked(self):
+        self.assertIn("A.skipRevoked(", self.h)
+        self.assertIn("'Revoked exams were not re-granted'", self.h)
+
+    def test_m3_paused_codes_not_current_access(self):
+        self.assertIn("A.liveCodeInvites(", self.h)
+        self.assertIn("codes, now: new Date()", self.h)
+
+    def test_m4_bulk_reports_unpublished(self):
+        self.assertIn("cell.unpublished.length", self.h)
+
+    def test_m5_chunked_send_keeps_partial_results(self):
+        js = read("assets/remote.js")
+        body = js[js.index("async function sendInviteEmailsChunked"):]
+        body = body[:body.index("\n}\n") + 3]
+        self.assertIn("catch", body)
+        self.assertIn("status: 'failed'", body)
+        # no "No new emails needed" success pop-up when every email failed
+        self.assertIn("if (sent || !failed.length) {", self.h)
+
+    def test_m6_refresh_after_failed_write(self):
+        self.assertIn("} finally {\n        await refreshCodes();\n        await refreshInvites();", self.h)
+
+    def test_m7_extend_all_leaves_no_limit_alone(self):
+        self.assertIn("r.status !== 'revoked' && r.access_expires_at != null", self.h)
+
+    def test_m8_exam_page_errors_are_error_popups(self):
+        ex = read("student/exam.html")
+        self.assertNotIn("P.toast(P.friendlyError(e))", ex)
+        self.assertGreaterEqual(ex.count("P.notify({ type: 'error'"), 2)
+
+
 if __name__ == "__main__":
     unittest.main()
