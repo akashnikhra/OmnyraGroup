@@ -68,3 +68,135 @@ test("accessLabel", () => {
   assert.equal(A.accessLabel("2027-06-08T00:00:00.000Z", now).expired, false);
   assert.match(A.accessLabel("2027-06-08T00:00:00.000Z", now).text, /2027/);
 });
+
+/* ---------- multi-exam grants + top-ups (2026-12-22 grant-access flow) ---------- */
+const NOW = d("2027-01-10T06:00:00Z");
+const EXAMS = [
+  { id: "grc-fundamentals", title: "GRC", status: "published" },
+  { id: "aigp-practice-1", title: "AIGP Practice Mock 1", status: "published" },
+  { id: "aigp-practice-2", title: "AIGP Practice Mock 2", status: "published" },
+  { id: "aigp-practice-5", title: "AIGP Practice Mock 5", status: "published" },
+  { id: "aigp-practice-6", title: "AIGP Practice Mock 6", status: "draft" },
+];
+const CODES = [
+  { code: "GRC-AUG-01", exam_id: "grc-fundamentals", active: true, expires_at: null, created_at: "2026-08-01T00:00:00Z" },
+  { code: "AIGP-1-OLD", exam_id: "aigp-practice-1", active: true, expires_at: null, created_at: "2026-09-01T00:00:00Z" },
+  { code: "AIGP-1-NEW", exam_id: "aigp-practice-1", active: true, expires_at: null, created_at: "2026-10-01T00:00:00Z" },
+  { code: "AIGP-2", exam_id: "aigp-practice-2", active: false, expires_at: null, created_at: "2026-10-01T00:00:00Z" },
+  { code: "AIGP-5", exam_id: "aigp-practice-5", active: true, expires_at: null, created_at: "2026-12-01T00:00:00Z" },
+];
+const inv = (id, email, code, exam_id, end, status = "registered", created_at = "2026-11-01T00:00:00Z") =>
+  ({ id, email, exam_code: code, exam_id, status, access_expires_at: end, created_at, emailed_at: null });
+
+test("examFamily strips a trailing number", () => {
+  assert.equal(A.examFamily("aigp-practice-12"), "aigp-practice");
+  assert.equal(A.examFamily("grc-fundamentals"), "grc-fundamentals");
+});
+
+test("autoCodeName: uppercase, unique, valid, max 32", () => {
+  assert.equal(A.autoCodeName("aigp-practice-5", []), "AIGP-PRACTICE-5");
+  assert.equal(A.autoCodeName("aigp-practice-5", ["AIGP-PRACTICE-5"]), "AIGP-PRACTICE-5-2");
+  assert.equal(A.autoCodeName("aigp-practice-5", ["AIGP-PRACTICE-5", "AIGP-PRACTICE-5-2"]), "AIGP-PRACTICE-5-3");
+  const long = "x".repeat(40);
+  const c = A.autoCodeName(long, [long.toUpperCase().slice(0, 32)]);
+  assert.ok(c.length <= 32);
+  assert.match(c, /^[A-Z0-9][A-Z0-9-]{3,31}$/);
+  assert.match(A.autoCodeName("ai gp_x.1", []), /^[A-Z0-9][A-Z0-9-]{3,31}$/);
+});
+
+test("pickCodeForExam: newest active, else blocked, else null", () => {
+  assert.deepEqual(A.pickCodeForExam(CODES, "aigp-practice-1", NOW), { code: "AIGP-1-NEW" });
+  assert.deepEqual(A.pickCodeForExam(CODES, "aigp-practice-2", NOW), { blocked: true });
+  assert.equal(A.pickCodeForExam(CODES, "aigp-practice-9", NOW), null);
+  const expired = [{ code: "OLD-1", exam_id: "e1", active: true, expires_at: "2026-01-01T00:00:00Z", created_at: "2025-01-01T00:00:00Z" }];
+  assert.deepEqual(A.pickCodeForExam(expired, "e1", NOW), { blocked: true });
+});
+
+test("parseEmails: split, lowercase, dedupe, report invalid", () => {
+  assert.deepEqual(A.parseEmails(" A@x.com;a@x.com\nb@y.com, bad "), { emails: ["a@x.com", "b@y.com"], invalid: ["bad"] });
+  assert.deepEqual(A.parseEmails(""), { emails: [], invalid: [] });
+});
+
+test("parseExamCell: codes, exam ids and AIGP-ALL", () => {
+  const ctx = { codes: CODES, exams: EXAMS };
+  const r = A.parseExamCell("aigp-all; GRC-AUG-01", ctx);
+  assert.deepEqual(r.examIds.sort(), ["aigp-practice-1", "aigp-practice-2", "aigp-practice-5", "grc-fundamentals"]);
+  assert.deepEqual(r.unknown, []);
+  assert.deepEqual(A.parseExamCell("aigp-1-new|aigp-practice-1", ctx).examIds, ["aigp-practice-1"]);
+  assert.deepEqual(A.parseExamCell("NOPE", ctx), { examIds: [], unknown: ["NOPE"] });
+});
+
+test("planGrant keep: reuses a live end, refuses an ended one", () => {
+  const known = [
+    inv("1", "a@x.com", "AIGP-1-NEW", "aigp-practice-1", "2027-02-17T00:00:00.000Z"),
+    inv("2", "old@x.com", "AIGP-1-NEW", "aigp-practice-1", "2027-01-01T00:00:00.000Z"),
+  ];
+  const p = A.planGrant({ emails: ["a@x.com", "old@x.com", "new@x.com"], examIds: ["aigp-practice-5"], mode: "keep", known, now: NOW });
+  assert.deepEqual(p.rows, [{ email: "a@x.com", exam_id: "aigp-practice-5", access_expires_at: "2027-02-17T00:00:00.000Z" }]);
+  assert.deepEqual(p.errors.map(e => [e.email, e.msg]), [
+    ["old@x.com", "needs a duration (no current access)"],
+    ["new@x.com", "needs a duration (no current access)"],
+  ]);
+});
+
+test("planGrant explicit months: one end per email, warns on a different current end", () => {
+  const known = [inv("1", "a@x.com", "AIGP-1-NEW", "aigp-practice-1", "2027-02-17T00:00:00.000Z")];
+  const p = A.planGrant({ emails: ["a@x.com", "n@x.com"], examIds: ["aigp-practice-1", "aigp-practice-5"], mode: 6, known, now: NOW });
+  const end = A.addMonths(NOW, 6).toISOString();
+  assert.equal(p.rows.length, 4);
+  assert.ok(p.rows.every(r => r.access_expires_at === end));
+  assert.equal(p.errors.length, 0);
+  assert.equal(p.warnings.length, 1);
+  assert.equal(p.warnings[0].email, "a@x.com");
+  assert.match(p.warnings[0].msg, /current exams end/);
+  const none = A.planGrant({ emails: ["n@x.com"], examIds: ["aigp-practice-1"], mode: null, known, now: NOW });
+  assert.equal(none.rows[0].access_expires_at, null);
+});
+
+test("topUpCandidates: live AIGP students missing a published mock keep their end", () => {
+  const invites = [
+    inv("1", "s1@x.com", "AIGP-1-NEW", "aigp-practice-1", "2027-02-17T00:00:00.000Z"),
+    inv("2", "s2@x.com", "AIGP-1-NEW", "aigp-practice-1", null),
+    inv("3", "s3@x.com", "AIGP-1-NEW", "aigp-practice-1", "2027-01-01T00:00:00.000Z"),
+    inv("4", "s4@x.com", "AIGP-1-NEW", "aigp-practice-1", null),
+    inv("5", "s4@x.com", "AIGP-5", "aigp-practice-5", null, "revoked"),
+    inv("6", "g@x.com", "GRC-AUG-01", "grc-fundamentals", null),
+  ];
+  const c = A.topUpCandidates({ invites, codes: CODES, exams: EXAMS, now: NOW });
+  const five = c.find(x => x.exam_id === "aigp-practice-5");
+  assert.ok(five);
+  assert.equal(five.blocked, false);
+  assert.equal(five.title, "AIGP Practice Mock 5");
+  assert.deepEqual(five.students, [
+    { email: "s1@x.com", access_expires_at: "2027-02-17T00:00:00.000Z" },
+    { email: "s2@x.com", access_expires_at: null },
+  ]);
+  assert.ok(!c.some(x => x.exam_id === "aigp-practice-6"));        // draft
+  const two = c.find(x => x.exam_id === "aigp-practice-2");          // paused code only
+  assert.equal(two.blocked, true);
+});
+
+test("groupByStudent: one row per email with a rolled-up status", () => {
+  const byCode = A.codesByCode(CODES);
+  const rows = A.groupByStudent([
+    inv("1", "b@x.com", "AIGP-1-NEW", "aigp-practice-1", "2027-03-01T00:00:00.000Z", "registered"),
+    inv("2", "B@x.com", "AIGP-5", "aigp-practice-5", null, "revoked"),
+    inv("3", "a@x.com", "AIGP-1-NEW", "aigp-practice-1", "2027-01-01T00:00:00.000Z", "invited"),
+    inv("4", "c@x.com", "AIGP-5", "aigp-practice-5", null, "revoked"),
+  ], byCode, NOW);
+  assert.deepEqual(rows.map(r => [r.email, r.status]), [["a@x.com", "expired"], ["b@x.com", "registered"], ["c@x.com", "revoked"]]);
+  assert.equal(rows[1].invites.length, 2);
+  assert.equal(rows[1].accessUntil, "2027-03-01T00:00:00.000Z");
+});
+
+test("oneInvitePerEmail: earliest live invite only", () => {
+  const byCode = A.codesByCode(CODES);
+  const ids = A.oneInvitePerEmail([
+    inv("r", "a@x.com", "AIGP-1-NEW", "aigp-practice-1", null, "revoked", "2026-01-01T00:00:00Z"),
+    inv("late", "a@x.com", "AIGP-5", "aigp-practice-5", null, "invited", "2026-12-01T00:00:00Z"),
+    inv("early", "a@x.com", "AIGP-1-NEW", "aigp-practice-1", null, "invited", "2026-11-01T00:00:00Z"),
+    inv("mid", "A@x.com", "GRC-AUG-01", "grc-fundamentals", null, "invited", "2026-11-15T00:00:00Z"),
+    inv("paused", "p@x.com", "AIGP-2", "aigp-practice-2", null, "invited"),
+  ], byCode, NOW);
+  assert.deepEqual(ids, ["early"]);
+});
