@@ -415,8 +415,14 @@
     }
 
     // ---------- fallback: set up with exam code ----------
+    let settingUp = false;
     document.getElementById('setupForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (settingUp) return;
+      settingUp = true;
+      try { await setUpWithCode(); } finally { settingUp = false; }
+    });
+    async function setUpWithCode() {
       const email = $('setupEmail').value.trim();
       const code = $('setupCode').value.trim();
       const p1 = $('setupPass').value, p2 = $('setupPass2').value;
@@ -442,11 +448,17 @@
             detail: "Sign in with your password. Never set one, or forgot it? Press Email me a set-password link." });
         } else P.notify({ type: 'error', title: "Couldn't set up your account", detail: P.friendlyError(ex) });
       } finally { btn.disabled = false; }
-    });
+    }
 
     // ---------- sign in ----------
+    let signingIn = false;
     document.getElementById('loginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (signingIn) return;
+      signingIn = true;
+      try { await signIn(); } finally { signingIn = false; }
+    });
+    async function signIn() {
       const btn = $('loginBtn');
       btn.disabled = true;
       hideHints();
@@ -474,7 +486,7 @@
             fieldError($('loginPass'), "Wrong password, or you haven't set one yet.",
               "Try again, or press Email me a set-password link.");
           } else {
-            P.notify({ type: 'error', title: "Wrong email or password.", detail: "Try again, or press Forgot password?." });
+            P.notify({ type: 'error', title: "Wrong email or password.", detail: "Try again, or press Forgot password? to reset it." });
           }
         } else P.notify({ type: 'error', title: "Couldn't sign in", detail: P.friendlyError(ex) });
         btn.disabled = false;
@@ -500,7 +512,7 @@
         P.saveStudent({ name: email.split("@")[0], email, savedAt: P.nowIso() });
       } catch (e) {}
       window.location.replace("index.html");
-    });
+    }
   </script>
 </body>
 </html>

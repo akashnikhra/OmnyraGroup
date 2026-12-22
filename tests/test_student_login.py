@@ -60,7 +60,7 @@ class StudentLoginPageTests(unittest.TestCase):
         self.assertIn("Wrong email or password.", seg)
 
     def test_buttons_disabled_before_await(self):
-        for marker in ("getElementById('loginForm').addEventListener('submit'",
+        for marker in ("async function signIn(",
                        "getElementById('resendBtn').addEventListener('click'",
                        "async function sendSetPasswordLink("):
             body = block_after(self.h, marker, 1500)
@@ -97,6 +97,14 @@ class StudentLoginPageTests(unittest.TestCase):
         wire = self.h.index("getElementById('expiredSendBtn').addEventListener('click'")
         stop = self.h.index("throw new Error('invite-expired')")
         self.assertLess(wire, stop)
+
+    def test_forms_have_in_flight_guard(self):
+        # A disabled button does not stop requestSubmit() or every Enter-key
+        # path, so each form handler bails out while a request is running.
+        for marker, flag in (("getElementById('loginForm').addEventListener('submit'", "signingIn"),
+                             ("getElementById('setupForm').addEventListener('submit'", "settingUp")):
+            body = block_after(self.h, marker, 600)
+            self.assertIn("if (" + flag + ") return;", body, marker)
 
 
 if __name__ == "__main__":
