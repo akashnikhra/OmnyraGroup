@@ -269,7 +269,7 @@
           } catch (e) {
             beginBtn.disabled = false;
             beginBtn.textContent = 'Begin test';
-            P.toast(P.friendlyError(e));
+            P.notify({ type: 'error', title: 'Could not start the exam', detail: P.friendlyError(e) });
           }
         };
       } else {
@@ -469,7 +469,7 @@
           } catch (e) {
             if (String((e && e.message) || e).includes('graded') || String(JSON.stringify(e)).includes('replayed')) {
               // already graded — fall through to result
-            } else { submitted = false; P.toast(P.friendlyError(e)); return; }
+            } else { submitted = false; P.notify({ type: 'error', title: 'Could not submit', detail: P.friendlyError(e) }); return; }
           }
           try { localStorage.removeItem(P.K.activeAttempt); } catch (e) {}
           window.location.href = 'result.html?attempt=' + encodeURIComponent(attemptId) + '&remote=1';

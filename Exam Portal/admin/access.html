@@ -364,7 +364,7 @@
       const parsed = A.parseEmails(document.getElementById('grantEmails').value);
       const examIds = chosenExams();
       const mode = chosenMode();
-      const plan = mode === undefined ? null : A.planGrant({ emails: parsed.emails, examIds, mode, known, now: new Date() });
+      const plan = mode === undefined ? null : A.planGrant({ emails: parsed.emails, examIds, mode, known, codes, now: new Date() });
       return { parsed, examIds, mode, plan };
     }
     function updatePreview() {
@@ -408,8 +408,13 @@
         P.notify({ type: 'warning', title: 'Skipped exams whose code is paused',
                    detail: ensure.blocked.map(examTitle).concat(['Reactivate the code under Advanced: exam codes to grant them.']) });
       }
-      const fresh = A.dropUnchanged(rows, invites);
-      const unchanged = rows.length - fresh.length;
+      const notRevoked = A.skipRevoked(rows, invites);
+      if (notRevoked.skipped) {
+        P.notify({ type: 'warning', title: notRevoked.skipped + ' revoked exam' + (notRevoked.skipped === 1 ? '' : 's') + ' skipped',
+                   detail: 'A grant never undoes a revoke. Use Reinstate on the Students list to give it back.' });
+      }
+      const fresh = A.dropUnchanged(notRevoked.rows, invites);
+      const unchanged = notRevoked.rows.length - fresh.length;
       const byCode = A.codesByCode(codes);
       const payload = fresh.map(r => ({ email: r.email, exam_code: A.rowCode(r, invites, ensure.map, byCode), access_expires_at: r.access_expires_at }))
         .filter(r => r.exam_code);
@@ -417,13 +422,16 @@
         P.notify({ type: 'info', title: 'Nothing to change', detail: unchanged ? 'These students already have those exams with the same end date.' : undefined });
         return { count: 0 };
       }
-      await R.addInvites(payload);
       const students = new Set(payload.map(r => lc(r.email)));
+      try {
+        await R.addInvites(payload);
+      } finally {
+        await refreshCodes();
+        await refreshInvites();
+      }
       P.notify({ type: 'success', title: (label || 'Access granted') + ': ' + students.size + ' student' + (students.size === 1 ? '' : 's') + ', ' + payload.length + ' grant' + (payload.length === 1 ? '' : 's') + '.',
                  detail: [unchanged ? unchanged + ' already in place, left as is.' : '',
                           ensure.created.length ? 'New exam code' + (ensure.created.length === 1 ? '' : 's') + ' created: ' + ensure.created.join(', ') : ''].filter(Boolean) });
-      await refreshCodes();
-      await refreshInvites();
       if (sendEmail) await emailStudents([...students]);
       return { count: payload.length };
     }
@@ -452,9 +460,14 @@
       const detail = [];
       if (dup) detail.push(dup + ' already had an account — the new exams appear on their next login.');
       if (skip) detail.push(skip + ' skipped (revoked, paused code or access ended).');
-      P.notify({ type: 'success', title: sent ? sent + ' invite email' + (sent === 1 ? '' : 's') + ' sent.' : 'No new emails needed.', detail });
+      if (sent || !failed.length) {
+        P.notify({ type: 'success', title: sent ? sent + ' invite email' + (sent === 1 ? '' : 's') + ' sent.' : 'No new emails needed.', detail });
+      } else if (detail.length) {
+        P.notify({ type: 'info', title: 'Other students', detail });
+      }
       if (failed.length) P.notify({ type: 'error', title: failed.length + ' invite email' + (failed.length === 1 ? '' : 's') + ' failed',
-        detail: failed.map(f => f.email + ' (' + (f.detail || f.status) + ')') });
+        detail: failed.map(f => (f.email || (invites.find(r => r.id === f.id) || {}).email || f.id) + ' (' + (f.detail || f.status) + ')')
+          .concat(['Only these need resending — the others went out.']) });
     }
 
     let granting = false;
@@ -480,6 +493,11 @@
         P.notify({ type: 'error', title: plan.errors.length + ' student' + (plan.errors.length === 1 ? '' : 's') + ' need a duration',
                    detail: plan.errors.map(x => x.email + ' — ' + x.msg).concat(['Pick 2 months, 6 months or No limit for them.']) });
         return;
+      }
+      const revokedNotes = plan.warnings.filter(w => /revoked exam/.test(w.msg));
+      if (revokedNotes.length) {
+        P.notify({ type: 'warning', title: 'Revoked exams were not re-granted',
+                   detail: revokedNotes.map(w => w.email + ' — ' + w.msg.split('; ').filter(m => /revoked exam/.test(m)).join('')) });
       }
       try {
         const res = await writeGrants(plan.rows, { sendEmail: document.getElementById('grantSendEmail').checked });
@@ -541,16 +559,17 @@
     async function validateInviteRows(rows) {
       // End dates for every email in the file, from a fresh full paged list (no 1000-row cut-off).
       await refreshInvites();
-      const knownBulk = invites;
+      const knownBulk = A.liveCodeInvites(invites, codes, new Date());
       const errs = [], good = [], seen = new Set(), fileEnds = {};
       const now = new Date();
       rows.forEach((r, i) => {
         const tag = "row " + (i + 1) + (r.email ? " (" + r.email + ")" : "");
         const em = lc(r.email);
-        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { errs.push({ id: tag, msg: "invalid email" }); return; }
+        if (!A.isEmail(em)) { errs.push({ id: tag, msg: "invalid email" }); return; }
         if (!String(r.exam_code || "").trim()) { errs.push({ id: tag, msg: "exam_code is required (an exam code, several separated by ; or AIGP-ALL)" }); return; }
         const cell = A.parseExamCell(r.exam_code, { codes, exams });
         if (cell.unknown.length) { errs.push({ id: tag, msg: 'unknown exam_code "' + cell.unknown.join('", "') + '"' }); return; }
+        if (cell.unpublished.length) { errs.push({ id: tag, msg: 'exam not published yet: "' + cell.unpublished.join('", "') + '"' }); return; }
         if (!cell.examIds.length) { errs.push({ id: tag, msg: "no published exam matches" }); return; }
         let months;
         try { months = A.parseMonths(r.access_months); }
@@ -724,7 +743,7 @@
           P.notify({ type: 'success', title: title + (attr === 'data-revoke-one' ? ' revoked' : ' reinstated') + ' for ' + r.email + '.' });
         } else if (attr === 'data-extend-apply') {
           const n = Number(t.parentNode.querySelector('select').value);
-          const ids = s.invites.filter(r => r.status !== 'revoked').map(r => r.id);
+          const ids = s.invites.filter(r => r.status !== 'revoked' && r.access_expires_at != null).map(r => r.id);
           const end = A.extendEnd(s.accessUntil, n, new Date());
           if (!window.confirm('Set access until ' + A.fmtDate(end) + ' on all ' + ids.length + ' exam(s) for ' + s.email + '?')) return;
           t.disabled = true;

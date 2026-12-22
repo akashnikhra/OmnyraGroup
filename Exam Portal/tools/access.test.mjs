@@ -123,7 +123,7 @@ test("parseExamCell: codes, exam ids and AIGP-ALL", () => {
   assert.deepEqual(r.examIds.sort(), ["aigp-practice-1", "aigp-practice-2", "aigp-practice-5", "grc-fundamentals"]);
   assert.deepEqual(r.unknown, []);
   assert.deepEqual(A.parseExamCell("aigp-1-new|aigp-practice-1", ctx).examIds, ["aigp-practice-1"]);
-  assert.deepEqual(A.parseExamCell("NOPE", ctx), { examIds: [], unknown: ["NOPE"] });
+  assert.deepEqual(A.parseExamCell("NOPE", ctx), { examIds: [], unknown: ["NOPE"], unpublished: [] });
 });
 
 test("planGrant keep: reuses a live end, refuses an ended one", () => {
@@ -228,7 +228,7 @@ test("planGrant explicit months never shortens a held exam; an ended exam is ren
   const p = A.planGrant({ emails: ["u@x.com", "e@x.com", "r@x.com"], examIds: ["aigp-practice-1", "aigp-practice-2"], mode: 2, known, now: NOW });
   assert.deepEqual(p.rows.map(r => r.email + "|" + r.exam_id), [
     "u@x.com|aigp-practice-2", "e@x.com|aigp-practice-1", "e@x.com|aigp-practice-2",
-    "r@x.com|aigp-practice-1", "r@x.com|aigp-practice-2"]);
+    "r@x.com|aigp-practice-2"]); // revoked aigp-practice-1 is skipped (M2: a grant never undoes a revoke)
   const u = p.warnings.find(w => w.email === "u@x.com");
   assert.match(u.msg, /1 exam already held is left as is/);
 });
@@ -243,4 +243,44 @@ test("rowCode: reuses the student's existing invite code for that exam", () => {
   assert.equal(A.rowCode({ email: "a@x.com", exam_id: "aigp-practice-2" }, have, map), "AIGP-OLD");
   assert.equal(A.rowCode({ email: "a@x.com", exam_id: "aigp-practice-5" }, have, map), "AIGP-5");
   assert.equal(A.rowCode({ email: "b@x.com", exam_id: "aigp-practice-1" }, have, map), "AIGP-NEW1");
+});
+
+/* ---------- deferred review minors (M1–M4) ---------- */
+test("M1 parseEmails: unwraps Name <email>, rejects trailing dots and brackets", () => {
+  const p = A.parseEmails('"Jo Smith" <JO@x.com>, <b@y.com>; c@d.com., ok@e.io\nPat Lee <pat@z.org>');
+  assert.deepEqual(p.emails, ["jo@x.com", "b@y.com", "ok@e.io", "pat@z.org"]);
+  assert.deepEqual(p.invalid, ["c@d.com."]);
+  assert.equal(A.isEmail("a@b.co"), true);
+  assert.equal(A.isEmail("a@b.co."), false);
+  assert.equal(A.isEmail("<a@b.co>"), false);
+});
+
+test("M2 planGrant: a revoked exam is never re-granted, in any mode", () => {
+  const known = [
+    inv("1", "a@x.com", "AIGP-1-NEW", "aigp-practice-1", "2027-03-01T00:00:00.000Z"),
+    inv("2", "a@x.com", "AIGP-5", "aigp-practice-5", "2027-03-01T00:00:00.000Z", "revoked"),
+  ];
+  for (const mode of [6, null, "keep"]) {
+    const p = A.planGrant({ emails: ["a@x.com"], examIds: ["aigp-practice-1", "aigp-practice-2", "aigp-practice-5"], mode, known, codes: CODES, now: NOW });
+    assert.ok(!p.rows.some(r => r.exam_id === "aigp-practice-5"), "mode " + mode);
+    assert.match(p.warnings.find(w => w.email === "a@x.com").msg, /1 revoked exam skipped/);
+  }
+  const s = A.skipRevoked([{ email: "A@x.com", exam_id: "aigp-practice-5" }, { email: "a@x.com", exam_id: "aigp-practice-2" }], known);
+  assert.deepEqual(s.rows.map(r => r.exam_id), ["aigp-practice-2"]);
+  assert.equal(s.skipped, 1);
+});
+
+test("M3 planGrant keep: access only through a paused code is not current access", () => {
+  const known = [inv("1", "p@x.com", "AIGP-2", "aigp-practice-2", "2027-06-01T00:00:00.000Z")]; // AIGP-2 is paused
+  const p = A.planGrant({ emails: ["p@x.com"], examIds: ["aigp-practice-5"], mode: "keep", known, codes: CODES, now: NOW });
+  assert.equal(p.rows.length, 0);
+  assert.match(p.errors[0].msg, /needs a duration/);
+  assert.equal(A.existingEnd(A.liveCodeInvites(known, CODES, NOW), "p@x.com", NOW), undefined);
+});
+
+test("M4 parseExamCell: draft exams are reported, not granted", () => {
+  const codes = CODES.concat([{ code: "AIGP-6", exam_id: "aigp-practice-6", active: true, expires_at: null, created_at: "2026-12-10T00:00:00Z" }]);
+  const r = A.parseExamCell("AIGP-6; aigp-practice-6; AIGP-5", { codes, exams: EXAMS });
+  assert.deepEqual(r.examIds, ["aigp-practice-5"]);
+  assert.deepEqual(r.unpublished, ["AIGP-6", "aigp-practice-6"]);
 });

@@ -80,7 +80,8 @@
   }
 
   /* ---------- multi-exam grants, per-student view, top-ups ---------- */
-  var EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+  var EMAIL_RE = /^[^@\s<>"'(),;:]+@[^@\s<>"'(),;:]+\.[a-z]{2,}$/i;
+  function isEmail(t) { return EMAIL_RE.test(String(t || "").trim()); }
   var AIGP_FAMILY = "aigp-practice";
   var lc = function (s) { return String(s || "").trim().toLowerCase(); };
   var isPublished = function (e) { return String((e && e.status) || "").toLowerCase() === "published"; };
@@ -133,7 +134,9 @@
   /* Pasted list (commas, semicolons, spaces, new lines) -> unique lowercase emails + rejects. */
   function parseEmails(text) {
     var emails = [], invalid = [], seen = {};
-    String(text || "").split(/[\s,;]+/).forEach(function (raw) {
+    // "Jo Smith" <jo@x.com> and Jo Smith <jo@x.com> (copied from a mail client) → jo@x.com
+    var unwrapped = String(text || "").replace(/[^,;\n<>]*<\s*([^<>\s]+)\s*>/g, " $1 ");
+    unwrapped.split(/[\s,;]+/).forEach(function (raw) {
       var t = raw.trim();
       if (!t) return;
       if (!EMAIL_RE.test(t)) { invalid.push(t); return; }
@@ -146,8 +149,12 @@
   /* One Excel cell: codes and/or exam ids split by ; | , plus AIGP-ALL (every published AIGP mock). */
   function parseExamCell(cell, ctx) {
     var codes = (ctx && ctx.codes) || [], exams = (ctx && ctx.exams) || [];
-    var examIds = [], unknown = [];
-    var add = function (id) { if (examIds.indexOf(id) === -1) examIds.push(id); };
+    var examIds = [], unknown = [], unpublished = [];
+    var add = function (id, token) {
+      var ex = exams.filter(function (x) { return x.id === id; })[0];
+      if (ex && !isPublished(ex)) { unpublished.push(token); return; }
+      if (examIds.indexOf(id) === -1) examIds.push(id);
+    };
     String(cell || "").split(/[;|,]/).forEach(function (raw) {
       var t = raw.trim();
       if (!t) return;
@@ -158,12 +165,12 @@
         return;
       }
       var c = codes.filter(function (x) { return x.code === up; })[0];
-      if (c) { add(c.exam_id); return; }
+      if (c) { add(c.exam_id, t); return; }
       var ex = exams.filter(function (x) { return lc(x.id) === lc(t); })[0];
-      if (ex) { add(ex.id); return; }
+      if (ex) { add(ex.id, t); return; }
       unknown.push(t);
     });
-    return { examIds: examIds, unknown: unknown };
+    return { examIds: examIds, unknown: unknown, unpublished: unpublished };
   }
 
   /* Rows to write for emails x examIds. mode: 2|6 (months from now), null (no limit),
@@ -171,8 +178,18 @@
   function planGrant(o) {
     var now = o.now || new Date();
     var rows = [], errors = [], warnings = [];
+    // Access only through a paused or expired code is not current access.
+    var live = o.codes ? liveCodeInvites(o.known, o.codes, now) : (o.known || []);
     (o.emails || []).forEach(function (email) {
-      var existing = existingEnd(o.known, email, now);
+      var existing = existingEnd(live, email, now);
+      var mine = (o.known || []).filter(function (r) { return lc(r.email) === lc(email); });
+      // A grant never undoes a revoke: revoked exams are skipped (use Reinstate instead).
+      var revoked = {};
+      mine.forEach(function (r) { if (r.status === "revoked") revoked[r.exam_id] = true; });
+      mine.forEach(function (r) { if (r.status !== "revoked") delete revoked[r.exam_id]; });
+      var ids = (o.examIds || []).filter(function (id) { return !revoked[id]; });
+      var nRevoked = (o.examIds || []).length - ids.length;
+      var parts = [];
       var end;
       if (o.mode === "keep") {
         if (existing === undefined) { errors.push({ email: email, msg: "needs a duration (no current access)" }); return; }
@@ -182,25 +199,41 @@
         // An explicit duration applies to new grants only: exams the student still holds
         // (not revoked, not ended) keep their own end — use Extend to change those.
         var held = {};
-        (o.known || []).forEach(function (r) {
+        live.forEach(function (r) {
           if (lc(r.email) !== lc(email) || r.status === "revoked") return;
           if (r.access_expires_at == null || new Date(r.access_expires_at).getTime() > now.getTime()) held[r.exam_id] = true;
         });
-        var ids = (o.examIds || []).filter(function (id) { return !held[id]; });
-        var kept = (o.examIds || []).length - ids.length;
-        var parts = [];
+        var before = ids.length;
+        ids = ids.filter(function (id) { return !held[id]; });
+        var kept = before - ids.length;
         if (existing !== undefined && existing !== end) {
           parts.push("new exams end " + (end ? fmtDate(end) : "No limit") +
             "; current exams end " + (existing ? fmtDate(existing) : "No limit"));
         }
         if (kept) parts.push(kept + (kept === 1 ? " exam already held is" : " exams already held are") + " left as is");
-        if (parts.length) warnings.push({ email: email, msg: parts.join("; ") });
-        ids.forEach(function (id) { rows.push({ email: email, exam_id: id, access_expires_at: end }); });
-        return;
       }
-      (o.examIds || []).forEach(function (id) { rows.push({ email: email, exam_id: id, access_expires_at: end }); });
+      if (nRevoked) parts.push(nRevoked + (nRevoked === 1 ? " revoked exam" : " revoked exams") + " skipped — use Reinstate on the Students list");
+      if (parts.length) warnings.push({ email: email, msg: parts.join("; ") });
+      ids.forEach(function (id) { rows.push({ email: email, exam_id: id, access_expires_at: end }); });
     });
     return { rows: rows, errors: errors, warnings: warnings };
+  }
+
+  /* Invites whose code is active and unexpired (revoked ones kept: callers check status). */
+  function liveCodeInvites(invites, codes, now) {
+    var byCode = codesByCode(codes);
+    return (invites || []).filter(function (r) { return codeLive(byCode[r.exam_code], now); });
+  }
+
+  /* Drop rows for exams the student holds only as revoked: a grant never undoes a revoke. */
+  function skipRevoked(rows, invites) {
+    var st = {};
+    (invites || []).forEach(function (r) {
+      var k = lc(r.email) + "|" + r.exam_id;
+      if (r.status !== "revoked") st[k] = "live"; else if (!st[k]) st[k] = "revoked";
+    });
+    var out = (rows || []).filter(function (r) { return st[lc(r.email) + "|" + r.exam_id] !== "revoked"; });
+    return { rows: out, skipped: (rows || []).length - out.length };
   }
 
   function byEmail(invites) {
@@ -311,7 +344,8 @@
               AIGP_FAMILY: AIGP_FAMILY, examFamily: examFamily, codesByCode: codesByCode, isLiveInvite: isLiveInvite,
               pickCodeForExam: pickCodeForExam, autoCodeName: autoCodeName, parseEmails: parseEmails,
               parseExamCell: parseExamCell, planGrant: planGrant, groupByStudent: groupByStudent,
-              topUpCandidates: topUpCandidates, oneInvitePerEmail: oneInvitePerEmail, dropUnchanged: dropUnchanged, rowCode: rowCode };
+              topUpCandidates: topUpCandidates, oneInvitePerEmail: oneInvitePerEmail, dropUnchanged: dropUnchanged, rowCode: rowCode,
+    isEmail: isEmail, liveCodeInvites: liveCodeInvites, skipRevoked: skipRevoked };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.OmnyraAccess = api;
 })(typeof window !== "undefined" ? window : this);

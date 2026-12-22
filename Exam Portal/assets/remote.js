@@ -576,8 +576,16 @@ async function sendInviteEmailsChunked(ids) {
   const list = (ids || []).filter(Boolean);
   const results = [];
   for (let i = 0; i < list.length; i += 200) {
-    const res = await sendInviteEmails(list.slice(i, i + 200));
-    results.push(...((res && res.results) || []));
+    const chunk = list.slice(i, i + 200);
+    try {
+      const res = await sendInviteEmails(chunk);
+      results.push(...((res && res.results) || []));
+    } catch (e) {
+      // Keep earlier chunks' results: only this chunk is reported failed, so nobody already
+      // emailed gets re-sent (a resend would kill their first link).
+      const detail = (e && e.message) || String(e);
+      chunk.forEach((id) => results.push({ id, status: 'failed', detail }));
+    }
   }
   return { results };
 }
