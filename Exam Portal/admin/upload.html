@@ -109,7 +109,7 @@
             </div>
             <ol class="help" style="padding-left:18px;">
               <li><strong>Publish</strong> writes the <code>exams</code> row + all <code>questions</code> rows (upsert on <code>exam_id,slug</code>) — students see it instantly, no deploy.</li>
-              <li><strong>Download</strong> the Git-backup JSON and commit it as <code>Exam Portal/questions/&lt;exam-id&gt;.v&lt;YYYY-MM-DD&gt;.json</code> so Git stays the restorable source.</li>
+              <li><strong>Download</strong> the backup JSON and keep it in a private folder (for example <code>Exam Portal/AIGP Exam/</code>, which is never committed). It contains the answers, so never commit it to the public repo.</li>
               <li>Validate any Git file any time: <code>node "Exam Portal/tools/validate-questions.mjs" "Exam Portal/questions/&lt;file&gt;.json"</code>.</li>
             </ol>
           </div>
@@ -342,7 +342,7 @@
       a.download = examId + '.v' + ver + '.json';
       document.body.appendChild(a); a.click();
       setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
-      P.notify({ type: 'success', title: 'Downloaded.', detail: 'Commit it under questions/ per the steps.' });
+      P.notify({ type: 'success', title: 'Downloaded.', detail: 'Keep it in a private folder — it contains the answers, so never commit it to the public repo.' });
     });
 
     document.getElementById('publishBtn').addEventListener('click', async () => {
@@ -352,7 +352,7 @@
       try {
         const res = await R.publishExam(out, adminProfile && adminProfile.id);
         P.notify({ type: 'success', title: 'Published ' + out.examId + ' v' + out.version + ' — ' + res.count + ' questions live.',
-                   detail: 'Now download the Git-backup JSON and commit it.' });
+                   detail: 'Download the backup JSON and keep it private (it contains answers).' });
       } catch (e) {
         P.notify({ type: 'error', title: 'Publish failed', detail: P.friendlyError(e) });
       } finally { render(); }

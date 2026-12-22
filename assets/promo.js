@@ -7,8 +7,8 @@
 (function () {
   "use strict";
 
-  var DELAY_MS = 30000;
-  var SCROLL_RATIO = 0.5;
+  var DELAY_MS = 10000;     // 10 s on the page
+  var SCROLL_RATIO = 0.25;  // or a quarter of the way down (homepage is ~10,000 px tall)
   var DISMISS_DAYS = 7;
   var CLICKED_DAYS = 30;
   var DAY = 86400000;
@@ -147,6 +147,13 @@
     track("dismiss_" + how);
   }
 
+  // Milliseconds since the page started opening. This script is deferred, so on
+  // the homepage it runs ~4 s in; counting from here keeps the delay at DELAY_MS
+  // from when the visitor arrived, not from when the page finished parsing.
+  function sinceOpen() {
+    return window.performance && performance.now ? performance.now() : 0;
+  }
+
   var timer;
   function onScroll() {
     var doc = document.documentElement;
@@ -164,7 +171,7 @@
 
   function arm() {
     if (forced) { open("forced"); return; }
-    timer = setTimeout(function () { open("timer"); }, DELAY_MS);
+    timer = setTimeout(function () { open("timer"); }, Math.max(0, DELAY_MS - sinceOpen()));
     window.addEventListener("scroll", onScroll, { passive: true });
     if (window.matchMedia && window.matchMedia("(pointer: fine)").matches) document.addEventListener("mouseout", onExit);
   }
