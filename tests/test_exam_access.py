@@ -95,13 +95,12 @@ class AdminPageTests(unittest.TestCase):
         self.assertIn("access_months required for a new student", self.h)
 
     def test_list_column_and_extend(self):
+        # grant-access flow (2026-12-22): one row per student, Extend all on the row
         self.assertIn("<th>Access until</th>", self.h)
-        self.assertIn("data-extend", self.h)
+        self.assertIn("data-extend-all", self.h)
         self.assertIn("R.extendInvites(", self.h)
-        # no Extend on revoked or "No limit" rows (would turn unlimited into a date)
-        self.assertIn("const extendBtn = (r.status === 'revoked' || !r.access_expires_at) ? '' :", self.h)
-        self.assertIn('colspan="8"', self.h)
-        self.assertNotIn('colspan="7"', self.h)
+        # no Extend on revoked students or "No limit" access (would turn unlimited into a date)
+        self.assertIn("const canExtend = s.status !== 'revoked' && s.accessUntil !== null;", self.h)
 
     def test_template_has_months_column(self):
         self.assertIn("email,exam_code,access_months", read("questions/template-invites.csv"))

@@ -91,5 +91,33 @@ class GrantPanelTests(unittest.TestCase):
         self.assertIn("AIGP-ALL", read("questions/template-invites.csv"))
 
 
+class StudentsViewTests(unittest.TestCase):
+    def setUp(self):
+        self.h = read("admin/access.html")
+
+    def test_one_row_per_student(self):
+        self.assertIn("A.groupByStudent(", self.h)
+        self.assertIn("R.listAllInvitesAdmin(", self.h)
+        self.assertNotIn("R.listInvitesAdmin(", self.h)
+
+    def test_row_actions_and_filters(self):
+        for attr in ("data-revoke-one", "data-reinstate-one", "data-add-exams", "data-extend-all",
+                     "data-revoke-all", "data-reinstate-all", "data-resend"):
+            self.assertIn(attr, self.h)
+        for i in ('id="studentSearch"', 'id="studentExam"', 'id="studentStatus"', 'id="emailAllBtn"'):
+            self.assertIn(i, self.h)
+
+    def test_bulk_email_is_one_per_student(self):
+        body = self.h[self.h.index("getElementById('emailAllBtn').addEventListener"):]
+        self.assertIn("emailStudents(", body[:body.index("});")])
+        email_fn = self.h[self.h.index("async function emailStudents("):]
+        self.assertIn("A.oneInvitePerEmail(", email_fn[:email_fn.index("\n    }\n")])
+
+    def test_no_browser_prompt_and_no_inline_status(self):
+        self.assertNotIn("window.prompt(", self.h)
+        self.assertNotIn('id="emailStatus"', self.h)
+        self.assertNotIn("setEmailStatus(", self.h)
+
+
 if __name__ == "__main__":
     unittest.main()
