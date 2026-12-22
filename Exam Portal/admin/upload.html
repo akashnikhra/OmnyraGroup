@@ -69,7 +69,6 @@
               <a class="btn btn-outline" id="tplBtn" href="../questions/template.csv" download="template.csv">Download CSV template</a>
               <a class="btn btn-outline" id="tplExBtn" href="../questions/template-with-examples.csv" download="template-with-examples.csv">Download CSV with examples</a>
             </div>
-            <p class="help csv-status" id="csvStatus" role="status" aria-live="polite"></p>
             <details class="format-guide">
               <summary>CSV format guide</summary>
               <ol>
@@ -108,7 +107,6 @@
               <button class="btn btn-primary" id="publishBtn" disabled>Publish to live database</button>
               <button class="btn btn-outline" id="downloadBtn" disabled>Download Git-backup JSON</button>
             </div>
-            <p class="help" id="publishStatus" role="status" aria-live="polite"></p>
             <ol class="help" style="padding-left:18px;">
               <li><strong>Publish</strong> writes the <code>exams</code> row + all <code>questions</code> rows (upsert on <code>exam_id,slug</code>) — students see it instantly, no deploy.</li>
               <li><strong>Download</strong> the backup JSON and keep it in a private folder (for example <code>Exam Portal/AIGP Exam/</code>, which is never committed). It contains the answers, so never commit it to the public repo.</li>
@@ -152,7 +150,7 @@
       if (!g) throw new Error('redirect');
       adminProfile = await R.getProfile().catch(() => null);
     } catch (e) {
-      P.toast(P.friendlyError(e));
+      P.notify({ type: 'error', title: 'Admin sign-in required', detail: P.friendlyError(e) + ' Returning to admin sign-in…' });
       setTimeout(() => window.location.replace("login.html"), 1600);
       throw e;
     }
@@ -185,7 +183,10 @@
           state.rows = rows.rows; state.errors = rows.errors; state.warnings = rows.warnings || [];
           if (!document.getElementById('setTitle').value && rows.suggestedTitle) document.getElementById('setTitle').value = rows.suggestedTitle;
           render();
-        } catch (err) { state.rows = []; state.errors = [{ id: 'file', msg: 'Parse error: ' + err.message }]; state.warnings = []; render(); }
+          P.notify(state.errors.length
+            ? { type: 'error', title: state.errors.length + ' problem(s) in ' + f.name, detail: state.errors.slice(0, 6).map(x => x.id + ': ' + x.msg).concat(state.errors.length > 6 ? ['…see the table for the rest.'] : []) }
+            : { type: 'success', title: f.name + ': ' + state.rows.length + ' questions valid.', detail: state.warnings.length ? state.warnings.length + ' warning(s) — see the table.' : undefined });
+        } catch (err) { state.rows = []; state.errors = [{ id: 'file', msg: 'Parse error: ' + err.message }]; state.warnings = []; render(); P.notify({ type: 'error', title: 'Could not read ' + f.name, detail: err.message }); }
       };
       rd.readAsText(f);
     }
@@ -341,22 +342,19 @@
       a.download = examId + '.v' + ver + '.json';
       document.body.appendChild(a); a.click();
       setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
-      P.toast('Downloaded. Commit it under questions/ per the steps.');
+      P.notify({ type: 'success', title: 'Downloaded.', detail: 'Keep it in a private folder — it contains the answers, so never commit it to the public repo.' });
     });
 
     document.getElementById('publishBtn').addEventListener('click', async () => {
       const { out } = envelope();
-      const status = document.getElementById('publishStatus');
       const btn = document.getElementById('publishBtn');
-      status.textContent = "";
       btn.disabled = true;
       try {
         const res = await R.publishExam(out, adminProfile && adminProfile.id);
-        status.innerHTML = '✓ Published <strong>' + P.esc(out.examId) + '</strong> v' + P.esc(out.version) +
-          ' — ' + res.count + ' questions live instantly. Download the backup JSON and keep it private (it contains answers).';
-        P.toast('Published to live database.');
+        P.notify({ type: 'success', title: 'Published ' + out.examId + ' v' + out.version + ' — ' + res.count + ' questions live.',
+                   detail: 'Download the backup JSON and keep it private (it contains answers).' });
       } catch (e) {
-        status.textContent = '✗ Publish failed: ' + P.friendlyError(e);
+        P.notify({ type: 'error', title: 'Publish failed', detail: P.friendlyError(e) });
       } finally { render(); }
     });
 
@@ -371,7 +369,6 @@
       document.body.appendChild(a); a.click();
       setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
     }
-    function csvStatus(msg) { const el = document.getElementById('csvStatus'); if (el) el.textContent = msg; }
     function downloadCsvTemplate(url, filename, fallbackText, withExamples) {
       fetch(url, { cache: 'no-store' }).then((r) => {
         if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -379,12 +376,10 @@
       }).then((text) => {
         if (!text || !text.trim()) throw new Error('empty file');
         saveBlob(text, filename);
-        csvStatus('');
-        P.toast('Downloaded ' + filename + '.');
+        P.notify({ type: 'success', title: 'Downloaded ' + filename + '.' });
       }).catch(() => {
         saveBlob(fallbackText, filename);
-        csvStatus('Server file ' + url + ' not found — built-in fallback downloaded instead.');
-        P.toast('Server template missing — built-in fallback downloaded.');
+        P.notify({ type: 'warning', title: 'Server template missing — built-in fallback downloaded.', detail: 'Server file ' + url + ' not found.' });
       });
     }
     document.getElementById('tplBtn').addEventListener('click', (e) => { e.preventDefault(); downloadCsvTemplate('../questions/template.csv', 'template.csv', CSV_TEMPLATE_FALLBACK, false); });
@@ -395,7 +390,7 @@
         const a = document.createElement('a');
         a.href = URL.createObjectURL(b); a.download = 'sample-grc-fundamentals.json';
         document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
-      }).catch(() => P.toast('Sample file not found.'));
+      }).catch(() => P.notify({ type: 'error', title: 'Sample file not found.' }));
     });
     document.getElementById('csvLink').addEventListener('click', (e) => {
       e.preventDefault();

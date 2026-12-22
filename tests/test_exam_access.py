@@ -77,17 +77,19 @@ class AdminPageTests(unittest.TestCase):
 
     def test_loads_helper_and_has_duration_field(self):
         self.assertIn('<script src="../assets/access.js"></script>', self.h)
-        self.assertIn('<select id="oneMonths">', self.h)
-        for v in ('value="2"', 'value="6"', 'value="none"'):
-            self.assertIn(v, self.h)
+        # grant-access flow (2026-12-22): duration is a radio group on the Grant panel
+        for v in ('value="2"', 'value="6"', 'value="none"', 'value="keep"'):
+            self.assertIn('name="grantMonths" ' + v, self.h)
         self.assertIn("Pick an access duration.", self.h)
 
     def test_end_dates_looked_up_per_email(self):
         js = read("assets/remote.js")
         self.assertRegex(js, r"async function invitesForEmails\(emails\)")
         self.assertIn("invitesForEmails", js[js.index("window.OmnyraRemote = {"):])
-        # single form and bulk both ask the server, not just the 1000 loaded rows
-        self.assertGreaterEqual(self.h.count("R.invitesForEmails("), 2)
+        # Grant and bulk both reload the full paged list from the server before reading end dates
+        # (invitesForEmails itself is unpaged and capped at 1000 rows, so the page no longer uses it)
+        self.assertGreaterEqual(self.h.count("await refreshInvites();"), 2)
+        self.assertIn("R.listAllInvitesAdmin()", self.h)
 
     def test_bulk_column_and_errors(self):
         self.assertIn("access_months", self.h)
@@ -95,13 +97,12 @@ class AdminPageTests(unittest.TestCase):
         self.assertIn("access_months required for a new student", self.h)
 
     def test_list_column_and_extend(self):
+        # grant-access flow (2026-12-22): one row per student, Extend all on the row
         self.assertIn("<th>Access until</th>", self.h)
-        self.assertIn("data-extend", self.h)
+        self.assertIn("data-extend-all", self.h)
         self.assertIn("R.extendInvites(", self.h)
-        # no Extend on revoked or "No limit" rows (would turn unlimited into a date)
-        self.assertIn("const extendBtn = (r.status === 'revoked' || !r.access_expires_at) ? '' :", self.h)
-        self.assertIn('colspan="8"', self.h)
-        self.assertNotIn('colspan="7"', self.h)
+        # no Extend on revoked students or "No limit" access (would turn unlimited into a date)
+        self.assertIn("const canExtend = s.status !== 'revoked' && s.accessUntil !== null;", self.h)
 
     def test_template_has_months_column(self):
         self.assertIn("email,exam_code,access_months", read("questions/template-invites.csv"))

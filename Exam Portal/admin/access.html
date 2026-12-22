@@ -7,7 +7,7 @@
   <script>(function(){try{var t=JSON.parse(localStorage.getItem('omnyra.exam.theme'));if(t!=='light'&&t!=='dark')t='light';document.documentElement.setAttribute('data-theme',t);}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Access — OMNyra Admin Console</title>
-  <meta name="description" content="OMNyra Admin Console: exam codes + student invites (email + mandatory exam code, Excel bulk upload).">
+  <meta name="description" content="OMNyra Admin Console: grant students access to one or many exams, per-student access, top-ups.">
   <link rel="icon" type="image/png" href="../img/icon-only-transparent.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -59,17 +59,107 @@
 
       <section class="section" aria-label="How it works">
         <div class="card">
-          <div class="section-head"><h2>How invite-only access works</h2><p>Exam code is mandatory on every invite.</p></div>
+          <div class="section-head"><h2>How access works</h2><p>Pick students and exams — the codes are handled for you.</p></div>
           <ol class="help" style="padding-left:18px;margin:0;">
-            <li><strong>Create an exam code</strong> below (one code → exactly one <strong>published</strong> exam, reusable across the batch — drafts can't get codes).</li>
-            <li><strong>Add emails with that code</strong> and the <strong>access duration</strong> they bought (2 or 6 months) — single entry or Excel bulk upload (<code>email,exam_code,access_months</code>). Later invites for the same student reuse their end date automatically.</li>
-            <li><strong>Student flow:</strong> opens Student login → First-time tab → enters registered email + exam code + new password → clicks the confirmation email from <strong>omnyra.training@gmail.com</strong> (proves inbox ownership) → logs in → sees only assigned exams.</li>
+            <li><strong>Grant access:</strong> paste one or many student emails, tick the exams (or a whole family such as all AIGP mocks), pick how long, and press <strong>Grant access</strong>. Each student gets <strong>one</strong> invite email.</li>
+            <li><strong>Student flow:</strong> opens the invite email from <strong>omnyra.training@gmail.com</strong> → sets a password → logs in → sees every exam granted to them.</li>
+            <li><strong>New AIGP mock published?</strong> A banner offers to top up every student who still has AIGP access, keeping each student's end date. Students whose access has ended get nothing.</li>
           </ol>
         </div>
       </section>
 
-      <section class="section" aria-label="Exam codes">
-        <div class="section-head"><h2>1 · Exam codes</h2><p id="codeMeta">Loading…</p></div>
+      <section id="topUpBanner" class="section" aria-label="New mocks to top up" hidden>
+        <div class="card topup-card">
+          <h2 style="margin-top:0;font-size:1.1rem;">New AIGP mock ready for existing students</h2>
+          <ul id="topUpLines" class="topup-lines"></ul>
+          <p class="help" style="margin:6px 0 0;">Each student keeps their current end date. Students whose access has ended get nothing. No emails are sent — the mock appears on their next login.</p>
+          <div id="topUpNames" class="topup-names" hidden></div>
+          <div class="btn-row">
+            <button class="btn btn-outline" id="topUpReview" aria-expanded="false" aria-controls="topUpNames">Review names</button>
+            <button class="btn btn-primary" id="topUpBtn">Top up</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" aria-label="Grant access">
+        <div class="section-head"><h2>1 · Grant access</h2><p>Several students × several exams, in one click.</p></div>
+        <div class="admin-grid">
+          <div class="card">
+            <h2 style="margin-top:0;font-size:1.1rem;">Grant access</h2>
+            <label class="field">Student emails <span class="help" style="font-weight:400;">one or many — commas, spaces or new lines</span>
+              <textarea id="grantEmails" rows="3" placeholder="priya@example.com, rahul@example.com" autocomplete="off" spellcheck="false"></textarea>
+            </label>
+            <fieldset class="field-set" style="margin-top:14px;">
+              <legend>Exams</legend>
+              <div id="grantExams" class="grant-exams"><p class="help">Loading exams…</p></div>
+            </fieldset>
+            <fieldset class="field-set" id="grantMonthsSet" style="margin-top:14px;">
+              <legend>Access duration</legend>
+              <div class="choice-row">
+                <label><input type="radio" name="grantMonths" value="6"> 6 months</label>
+                <label><input type="radio" name="grantMonths" value="2"> 2 months</label>
+                <label><input type="radio" name="grantMonths" value="none"> No limit</label>
+                <label><input type="radio" name="grantMonths" value="keep"> Keep each student's current end date</label>
+              </div>
+            </fieldset>
+            <label class="choice-inline" style="margin-top:14px;"><input type="checkbox" id="grantSendEmail" checked> Send the invite email now (one per student)</label>
+            <div id="grantPreview" class="grant-preview" aria-live="polite"></div>
+            <div class="btn-row"><button class="btn btn-primary" id="grantBtn">Grant access</button></div>
+          </div>
+          <div class="card">
+            <h2 style="margin-top:0;font-size:1.1rem;">Bulk upload (Excel / CSV)</h2>
+            <div class="dropzone" id="inviteDrop" role="button" tabindex="0" aria-label="Drop an Excel or CSV invite file, or click to browse">
+              <p style="margin:0 0 6px;font-weight:600;">Drag &amp; drop .xlsx / .csv here</p>
+              <p class="help" style="margin:0;">or click to browse · header <code>email,exam_code,access_months</code> · one row per student · several exams in one cell: <code>AIGP-M1;AIGP-M2</code> or <code>AIGP-ALL</code> · <a href="#" id="inviteTplLink">download template</a></p>
+              <input type="file" id="inviteFile" accept=".xlsx,.xls,.csv,text/csv">
+            </div>
+            <div id="invitePreviewWrap"></div>
+            <label class="choice-inline" style="margin-top:12px;"><input type="checkbox" id="bulkSendEmail" checked> Send the invite email now (one per student)</label>
+            <div class="btn-row">
+              <button class="btn btn-primary" id="addBulkBtn" disabled>Grant all valid rows</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" aria-label="Students">
+        <div class="section-head"><h2>2 · Students</h2><p id="inviteMeta">Loading…</p></div>
+        <div class="card">
+          <div class="grid" style="grid-template-columns:1fr 1fr 1fr;gap:14px;">
+            <label class="field">Search email
+              <input type="search" id="studentSearch" placeholder="email…" autocomplete="off">
+            </label>
+            <label class="field">Has exam
+              <select id="studentExam"><option value="">Any exam</option></select>
+            </label>
+            <label class="field">Status
+              <select id="studentStatus">
+                <option value="">Any status</option>
+                <option value="invited">Invited (not signed in yet)</option>
+                <option value="registered">Registered</option>
+                <option value="expired">Access ended</option>
+                <option value="revoked">Revoked</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <div class="card" style="padding:0;overflow:auto;margin-top:14px;">
+          <table class="val-table" style="margin:0;" aria-label="Students">
+            <thead><tr><th>Student</th><th>Exams</th><th>Status</th><th>Access until</th><th>Emailed</th><th>Actions</th></tr></thead>
+            <tbody id="studentRows"><tr><td colspan="6">Loading…</td></tr></tbody>
+          </table>
+        </div>
+        <div class="btn-row" style="margin-top:12px;">
+          <button class="btn btn-primary" id="emailAllBtn">Email invite to all listed (one per student)</button>
+        </div>
+        <p class="help" style="margin-top:12px;">Invite emails come from <strong>omnyra.training@gmail.com</strong>. If a student never got it: check spam and the email spelling, then press <strong>Resend email</strong> — or ask them to open Student login → Log in tab → <strong>Resend confirmation email</strong>. <strong>Revoke</strong> blocks starting that exam instantly (server-enforced).</p>
+      </section>
+
+      <details id="advancedCodes" class="section format-guide">
+        <summary>Advanced: exam codes</summary>
+      <section aria-label="Exam codes">
+        <div class="section-head"><h2>Exam codes</h2><p id="codeMeta">Loading…</p></div>
+        <p class="help">You rarely need this: Grant access picks or creates a code for each exam. Use it to make a named batch code, or to pause a code (students on it lose access instantly).</p>
         <div class="card">
           <div class="grid" style="grid-template-columns:1fr 1fr 1fr;gap:14px;">
             <label class="field">New code (4–32 chars, A–Z 0–9 -)
@@ -82,7 +172,6 @@
               <input type="text" id="newCodeLabel" placeholder="e.g. August GRC batch">
             </label>
           </div>
-          <p class="error-text" id="codeError" role="alert" aria-live="polite"></p>
           <div class="btn-row">
             <button class="btn btn-primary" id="createCodeBtn">Create code</button>
           </div>
@@ -95,73 +184,7 @@
         </div>
       </section>
 
-      <section class="section" aria-label="Add invites">
-        <div class="section-head"><h2>2 · Add students (email + exam code)</h2><p>Code and access duration are mandatory.</p></div>
-        <div class="admin-grid">
-          <div class="card">
-            <h2 style="margin-top:0;font-size:1.1rem;">Single invite</h2>
-            <label class="field">Student email
-              <input type="email" id="oneEmail" placeholder="student@example.com" autocomplete="off">
-            </label>
-            <label class="field" style="margin-top:12px;">Exam code (mandatory)
-              <select id="oneCode"><option value="">— pick code —</option></select>
-            </label>
-            <label class="field" style="margin-top:12px;">Access duration
-              <select id="oneMonths">
-                <option value="">— pick duration —</option>
-                <option value="2">2 months</option>
-                <option value="6">6 months</option>
-                <option value="none">No limit</option>
-              </select>
-            </label>
-            <p class="error-text" id="oneError" role="alert" aria-live="polite"></p>
-            <p class="help" id="oneOk" role="status" aria-live="polite"></p>
-            <div class="btn-row"><button class="btn btn-primary" id="addOneBtn">Add invite</button></div>
-          </div>
-          <div class="card">
-            <h2 style="margin-top:0;font-size:1.1rem;">Bulk upload (Excel / CSV)</h2>
-            <div class="dropzone" id="inviteDrop" role="button" tabindex="0" aria-label="Drop an Excel or CSV invite file, or click to browse">
-              <p style="margin:0 0 6px;font-weight:600;">Drag &amp; drop .xlsx / .csv here</p>
-              <p class="help" style="margin:0;">or click to browse · header <code>email,exam_code,access_months</code> · <a href="#" id="inviteTplLink">download template</a></p>
-              <input type="file" id="inviteFile" accept=".xlsx,.xls,.csv,text/csv">
-            </div>
-            <p class="help csv-status" id="inviteStatus" role="status" aria-live="polite"></p>
-            <div id="invitePreviewWrap"></div>
-            <div class="btn-row">
-              <button class="btn btn-primary" id="addBulkBtn" disabled>Add all valid invites</button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section class="section" aria-label="Invites list">
-        <div class="section-head"><h2>3 · Invites</h2><p id="inviteMeta">Loading…</p></div>
-        <div class="card">
-          <div class="grid" style="grid-template-columns:1fr 1fr 1fr;gap:14px;">
-            <label class="field">Filter by code
-              <select id="filterCode"><option value="">All codes</option></select>
-            </label>
-            <label class="field">Filter by exam
-              <select id="filterExam"><option value="">All exams</option></select>
-            </label>
-            <label class="field">Search email
-              <input type="search" id="inviteSearch" placeholder="email…" autocomplete="off">
-            </label>
-          </div>
-        </div>
-        <div class="card" style="padding:0;overflow:auto;margin-top:14px;">
-          <table class="val-table" style="margin:0;" aria-label="Invites">
-            <thead><tr><th>Email</th><th>Code</th><th>Exam</th><th>Status</th><th>Access until</th><th>Emailed</th><th>Added</th><th>Actions</th></tr></thead>
-            <tbody id="inviteRows"><tr><td colspan="8">Loading…</td></tr></tbody>
-          </table>
-        </div>
-        <div class="btn-row" style="margin-top:12px;">
-          <button class="btn btn-primary" id="emailAllBtn">Email invite link to all listed</button>
-        </div>
-        <p class="help" id="emailStatus" role="status" aria-live="polite"></p>
-        </div>
-        <p class="help" style="margin-top:12px;">Students confirm via the email from <strong>omnyra.training@gmail.com</strong> (Supabase custom SMTP). If a student never got it: check spam, confirm the email spelling here, then ask them to open Student login → Log in tab → <strong>Resend confirmation email</strong> (self-serve; 60s cooldown). <strong>Revoke</strong> blocks exam start instantly (server-enforced).</p>
-      </section>
+      </details>
     </div>
   </main>
 
@@ -194,12 +217,12 @@
       if (!g) throw new Error('redirect');
       me = await R.getProfile().catch(() => null);
     } catch (e) {
-      P.toast(P.friendlyError(e));
+      P.notify({ type: 'error', title: 'Admin sign-in required', detail: P.friendlyError(e) + ' Returning to admin sign-in…' });
       setTimeout(() => window.location.replace("login.html"), 1600);
       throw e;
     }
     document.getElementById('sessionLine').textContent =
-      "Signed in as " + ((me && me.email) || "admin") + " · codes + invites below.";
+      "Signed in as " + ((me && me.email) || "admin") + " · grant access, manage students, top up new mocks.";
     document.getElementById('signOutBtn').addEventListener('click', async () => {
       await R.signOut();
       window.location.replace("login.html");
@@ -207,32 +230,35 @@
 
     let exams = [], codes = [], invites = [];
     const examTitle = (id) => (exams.find(e => e.id === id) || {}).title || id;
+    const isPub = (e) => String(e.status || "").toLowerCase() === "published";
+    const lc = (s) => String(s || "").trim().toLowerCase();
+    const fail = (title, e) => P.notify({ type: 'error', title, detail: P.friendlyError(e) });
+    function markInvalid(el, on) { if (el) el.classList.toggle('field-invalid', !!on); }
 
     async function boot() {
-      try { exams = await R.listExamsAdmin(); } catch (e) { exams = []; }
-      // Code creation is locked to PUBLISHED exams: a code for a draft would
-      // be dead on arrival (students only see published exams), so drafts are
-      // not even offered. Publish first in Dashboard.
-      const pub = exams.filter(e => String(e.status || "").toLowerCase() === "published");
-      const examOpts = exams.map(e => '<option value="' + P.esc(e.id) + '">' + P.esc(e.title) + ' (' + P.esc(e.id) + ')</option>').join('');
+      try { exams = await R.listExamsAdmin(); } catch (e) { exams = []; fail("Could not load exams.", e); }
+      // Codes can only be made for PUBLISHED exams (students never see drafts).
+      const pub = exams.filter(isPub);
       const pubOpts = pub.map(e => '<option value="' + P.esc(e.id) + '">' + P.esc(e.title) + ' (' + P.esc(e.id) + ')</option>').join('');
       document.getElementById('newCodeExam').innerHTML = '<option value="">— pick exam —</option>' + pubOpts;
       if (!pub.length) {
-        document.getElementById('codeError').textContent = "No published exams yet — publish one in Dashboard before creating codes.";
         document.getElementById('createCodeBtn').disabled = true;
+        P.notify({ type: 'warning', title: "No published exams yet", detail: "Publish one in Dashboard before granting access." });
       }
-      document.getElementById('filterExam').innerHTML = '<option value="">All exams</option>' + examOpts;
+      const examOpts = exams.map(e => '<option value="' + P.esc(e.id) + '">' + P.esc(e.title) + ' (' + P.esc(e.id) + ')</option>').join('');
+      document.getElementById('studentExam').innerHTML = '<option value="">Any exam</option>' + examOpts;
       await refreshCodes();
       await refreshInvites();
     }
 
+    /* ---------- exam codes (Advanced) ---------- */
     async function refreshCodes() {
       try {
         codes = await R.listExamCodes();
         document.getElementById('codeMeta').textContent = codes.length + " codes · one code = one exam";
         document.getElementById('codeRows').innerHTML = codes.map(c => {
           const live = exams.find(e => e.id === c.exam_id);
-          const examLive = live && String(live.status || "").toLowerCase() === 'published';
+          const examLive = live && isPub(live);
           return '<tr><td><strong>' + P.esc(c.code) + '</strong></td>' +
           '<td>' + P.esc(examTitle(c.exam_id)) + '<br><span class="help">' + P.esc(c.exam_id) + '</span>' +
           (examLive ? '' : '<br><span class="badge soon">exam not published — invisible to students</span>') + '</td>' +
@@ -240,31 +266,27 @@
           '<td>' + (c.active ? '<span class="badge open">active</span>' : '<span class="badge soon">paused</span>') + '</td>' +
           '<td class="help">' + (c.created_at ? new Date(c.created_at).toLocaleDateString() : '—') + '</td>' +
           '<td><button class="btn btn-outline" data-toggle-code="' + P.esc(c.code) + '" data-active="' + (c.active ? '1' : '0') + '">' + (c.active ? 'Pause' : 'Activate') + '</button></td></tr>';
-        }).join('') || '<tr><td colspan="6">No codes yet — create the first one above.</td></tr>';
-        const opts = codes.filter(c => c.active).map(c => '<option value="' + P.esc(c.code) + '">' + P.esc(c.code) + ' → ' + P.esc(examTitle(c.exam_id)) + '</option>').join('');
-        document.getElementById('oneCode').innerHTML = '<option value="">— pick code —</option>' + opts;
-        document.getElementById('filterCode').innerHTML = '<option value="">All codes</option>' + codes.map(c => '<option value="' + P.esc(c.code) + '">' + P.esc(c.code) + '</option>').join('');
+        }).join('') || '<tr><td colspan="6">No codes yet — Grant access creates them for you.</td></tr>';
+        renderExamPicker();
       } catch (e) {
         document.getElementById('codeMeta').textContent = 'Could not load codes.';
-        document.getElementById('codeRows').innerHTML = '<tr><td colspan="6">' + P.esc(P.friendlyError(e)) + '</td></tr>';
+        document.getElementById('codeRows').innerHTML = '<tr><td colspan="6">—</td></tr>';
+        fail("Could not load exam codes.", e);
       }
     }
 
     document.getElementById('createCodeBtn').addEventListener('click', async () => {
-      const err = document.getElementById('codeError');
-      err.textContent = "";
-      const code = document.getElementById('newCode').value.trim();
-      const examId = document.getElementById('newCodeExam').value;
-      const label = document.getElementById('newCodeLabel').value.trim();
-      if (!code) { err.textContent = "Enter a code (e.g. GRC-AUG-01)."; return; }
-      if (!examId) { err.textContent = "Pick the exam this code unlocks — exam assignment is mandatory."; return; }
+      const codeEl = document.getElementById('newCode'), examEl = document.getElementById('newCodeExam');
+      const code = codeEl.value.trim(), examId = examEl.value, label = document.getElementById('newCodeLabel').value.trim();
+      markInvalid(codeEl, !code); markInvalid(examEl, !examId);
+      if (!code) { P.notify({ type: 'error', title: "Enter a code (e.g. GRC-AUG-01)." }); return; }
+      if (!examId) { P.notify({ type: 'error', title: "Pick the exam this code unlocks." }); return; }
       try {
         await R.createExamCode({ code, examId, label });
-        document.getElementById('newCode').value = "";
-        document.getElementById('newCodeLabel').value = "";
-        P.toast("Exam code created.");
+        codeEl.value = ""; document.getElementById('newCodeLabel').value = "";
+        P.notify({ type: 'success', title: "Exam code created." });
         await refreshCodes();
-      } catch (e) { err.textContent = P.friendlyError(e); }
+      } catch (e) { markInvalid(codeEl, true); fail("Could not create the code.", e); }
     });
 
     document.getElementById('codeRows').addEventListener('click', async (e) => {
@@ -274,65 +296,202 @@
       const toActive = b.getAttribute('data-active') !== '1';
       if (!window.confirm((toActive ? 'Activate' : 'Pause') + ' code "' + code + '"?' + (toActive ? '' : ' Students with this code lose access instantly.'))) return;
       b.disabled = true;
-      try { await R.setExamCodeActive(code, toActive); await refreshCodes(); }
-      catch (ex) { b.disabled = false; P.toast(P.friendlyError(ex)); }
-    });
-
-    /* Access duration: when the typed email already has an end date, offer and
-       pre-select "Same as existing" so all of one purchase's mocks end together. */
-    const monthsSel = document.getElementById('oneMonths');
-    // oneKnown: this email's invites, fetched from the database (not limited to
-    // the 1000 rows loaded in the list below).
-    let oneKnown = [], syncTimer = null;
-    async function syncSameOption() {
-      const email = document.getElementById('oneEmail').value.trim();
-      let rows = [];
-      if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
-        try { rows = await R.invitesForEmails([email]); } catch (e) { rows = invites; }
-        if (document.getElementById('oneEmail').value.trim() !== email) return; // typed on; newer lookup wins
-      }
-      oneKnown = rows;
-      const prev = monthsSel.querySelector('option[value="same"]');
-      const wasSame = monthsSel.value === 'same';
-      if (prev) prev.remove();
-      const end = A.existingEnd(rows, email);
-      if (end) {
-        const o = document.createElement('option');
-        o.value = 'same';
-        o.textContent = 'Same as existing — ends ' + A.fmtDate(end);
-        monthsSel.insertBefore(o, monthsSel.options[1]);
-        monthsSel.value = 'same';
-      } else if (wasSame) {
-        monthsSel.value = '';
-      }
-    }
-    document.getElementById('oneEmail').addEventListener('input', () => {
-      clearTimeout(syncTimer);
-      syncTimer = setTimeout(syncSameOption, 350);
-    });
-
-    document.getElementById('addOneBtn').addEventListener('click', async () => {
-      const err = document.getElementById('oneError'), ok = document.getElementById('oneOk');
-      err.textContent = ""; ok.textContent = "";
-      const email = document.getElementById('oneEmail').value.trim();
-      const code = document.getElementById('oneCode').value;
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { err.textContent = "Enter a valid student email."; return; }
-      if (!code) { err.textContent = "Pick an exam code — it is mandatory."; return; }
-      const mv = monthsSel.value;
-      if (!mv) { err.textContent = "Pick an access duration."; return; }
-      const expiry = mv === 'same' ? A.existingEnd(oneKnown, email)
-        : A.resolveExpiry(A.parseMonths(mv), undefined, new Date());
       try {
-        await R.addInvites([{ email, exam_code: code, access_expires_at: expiry }]);
-        document.getElementById('oneEmail').value = "";
-        syncSameOption();
-        ok.textContent = "Invite added (" + (expiry ? "access until " + A.fmtDate(expiry) : "no time limit") + "). Tell the student to open Student login → set password with email + code " + code + ".";
-        P.toast("Invite added.");
-        await refreshInvites();
-      } catch (e) { err.textContent = P.friendlyError(e); }
+        await R.setExamCodeActive(code, toActive);
+        P.notify({ type: 'success', title: 'Code ' + code + (toActive ? ' activated.' : ' paused.') });
+        await refreshCodes(); await refreshInvites();
+      } catch (ex) { b.disabled = false; fail("Could not change the code.", ex); }
     });
 
-    /* ---------- bulk Excel/CSV ---------- */
+    /* ---------- Grant access ---------- */
+    const famLabel = (list) => String(list[0].title || list[0].id).replace(/\s*\d+\s*$/, '');
+    function renderExamPicker() {
+      const box = document.getElementById('grantExams');
+      const keep = new Set([...box.querySelectorAll('input[data-exam]:checked')].map(i => i.value));
+      const pub = exams.filter(isPub);
+      if (!pub.length) { box.innerHTML = '<p class="help">No published exams yet.</p>'; return; }
+      const fams = {};
+      pub.forEach(e => { const f = A.examFamily(e.id); (fams[f] = fams[f] || []).push(e); });
+      box.innerHTML = Object.keys(fams).map(f => {
+        const list = fams[f].sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
+        const items = list.map(e => {
+          const pick = A.pickCodeForExam(codes, e.id, new Date());
+          const blocked = !!(pick && pick.blocked);
+          return '<label class="exam-pick' + (blocked ? ' is-blocked' : '') + '"><input type="checkbox" data-exam data-fam="' + P.esc(f) + '" value="' + P.esc(e.id) + '"' +
+            (blocked ? ' disabled' : (keep.has(e.id) ? ' checked' : '')) + '> ' + P.esc(e.title) +
+            (blocked ? ' <span class="badge soon">code paused</span>' : '') + '</label>';
+        }).join('');
+        const head = list.length > 1
+          ? '<label class="exam-fam"><input type="checkbox" data-family="' + P.esc(f) + '"> All ' + P.esc(famLabel(list)) + ' (' + list.length + ')</label>'
+          : '';
+        return '<div class="exam-group">' + head + '<div class="exam-list">' + items + '</div></div>';
+      }).join('');
+      syncFamilyBoxes();
+      updatePreview();
+    }
+    function syncFamilyBoxes() {
+      document.querySelectorAll('#grantExams input[data-family]').forEach(fb => {
+        const items = [...document.querySelectorAll('#grantExams input[data-exam][data-fam="' + fb.getAttribute('data-family') + '"]:not(:disabled)')];
+        const on = items.filter(i => i.checked).length;
+        fb.checked = items.length > 0 && on === items.length;
+        fb.indeterminate = on > 0 && on < items.length;
+      });
+    }
+    document.getElementById('grantExams').addEventListener('change', (e) => {
+      const fb = e.target.closest('input[data-family]');
+      if (fb) document.querySelectorAll('#grantExams input[data-exam][data-fam="' + fb.getAttribute('data-family') + '"]:not(:disabled)')
+        .forEach(i => { i.checked = fb.checked; });
+      syncFamilyBoxes();
+      markInvalid(document.getElementById('grantExams'), false);
+      updatePreview();
+    });
+
+    const chosenExams = () => [...document.querySelectorAll('#grantExams input[data-exam]:checked')].map(i => i.value);
+    function chosenMode() {
+      const r = document.querySelector('input[name="grantMonths"]:checked');
+      if (!r) return undefined;
+      return r.value === 'keep' ? 'keep' : r.value === 'none' ? null : Number(r.value);
+    }
+
+    // Current invites of the typed emails, from the full paged list (no 1000-row cut-off).
+    let known = [], knownFor = "", lookupTimer = null;
+    function lookupKnown(emails) {
+      const want = new Set(emails.map(lc));
+      known = invites.filter(r => want.has(lc(r.email)));
+      knownFor = emails.join(',');
+    }
+    function currentPlan() {
+      const parsed = A.parseEmails(document.getElementById('grantEmails').value);
+      const examIds = chosenExams();
+      const mode = chosenMode();
+      const plan = mode === undefined ? null : A.planGrant({ emails: parsed.emails, examIds, mode, known, now: new Date() });
+      return { parsed, examIds, mode, plan };
+    }
+    function updatePreview() {
+      const { parsed, examIds, mode, plan } = currentPlan();
+      const box = document.getElementById('grantPreview');
+      if (!parsed.emails.length && !parsed.invalid.length) { box.innerHTML = ''; return; }
+      const send = document.getElementById('grantSendEmail').checked;
+      const students = plan ? new Set(plan.rows.map(r => r.email)).size : parsed.emails.length;
+      const nGrants = plan ? plan.rows.length : parsed.emails.length * examIds.length;
+      let html = '<p><strong>' + parsed.emails.length + ' student' + (parsed.emails.length === 1 ? '' : 's') + ' × ' +
+        examIds.length + ' exam' + (examIds.length === 1 ? '' : 's') + ' → ' + nGrants + ' new grant' + (nGrants === 1 ? '' : 's') +
+        (plan && nGrants < parsed.emails.length * examIds.length ? ' (rest already held)' : '') + '</strong> · ' + (send ? students + ' invite email' + (students === 1 ? '' : 's') : 'no emails') + '</p>';
+      const issues = parsed.invalid.map(t => '“' + P.esc(t) + '” is not a valid email')
+        .concat(plan ? plan.errors.map(x => P.esc(x.email) + ' — ' + P.esc(x.msg)) : []);
+      if (issues.length) html += '<ul class="preview-errors">' + issues.map(t => '<li>' + t + '</li>').join('') + '</ul>';
+      if (plan && plan.warnings.length) html += '<ul class="preview-warnings">' + plan.warnings.map(w => '<li>' + P.esc(w.email) + ' — ' + P.esc(w.msg) + '</li>').join('') + '</ul>';
+      if (mode === undefined) html += '<p class="help">Pick an access duration.</p>';
+      box.innerHTML = html;
+    }
+    function schedulePreview() {
+      clearTimeout(lookupTimer);
+      lookupTimer = setTimeout(async () => {
+        await lookupKnown(A.parseEmails(document.getElementById('grantEmails').value).emails);
+        updatePreview();
+      }, 350);
+    }
+    document.getElementById('grantEmails').addEventListener('input', () => {
+      markInvalid(document.getElementById('grantEmails'), false);
+      updatePreview(); schedulePreview();
+    });
+    document.getElementById('grantMonthsSet').addEventListener('change', () => {
+      markInvalid(document.getElementById('grantMonthsSet'), false); updatePreview();
+    });
+    document.getElementById('grantSendEmail').addEventListener('change', updatePreview);
+
+    /* Shared write path for Grant access, bulk upload and top-ups.
+       rows: [{email, exam_id, access_expires_at}] → codes (picked or created) → upsert → optional one email per student. */
+    async function writeGrants(rows, { sendEmail, label } = {}) {
+      const ensure = await R.ensureCodesForExams([...new Set(rows.map(r => r.exam_id))]);
+      if (ensure.blocked.length) {
+        P.notify({ type: 'warning', title: 'Skipped exams whose code is paused',
+                   detail: ensure.blocked.map(examTitle).concat(['Reactivate the code under Advanced: exam codes to grant them.']) });
+      }
+      const fresh = A.dropUnchanged(rows, invites);
+      const unchanged = rows.length - fresh.length;
+      const byCode = A.codesByCode(codes);
+      const payload = fresh.map(r => ({ email: r.email, exam_code: A.rowCode(r, invites, ensure.map, byCode), access_expires_at: r.access_expires_at }))
+        .filter(r => r.exam_code);
+      if (!payload.length) {
+        P.notify({ type: 'info', title: 'Nothing to change', detail: unchanged ? 'These students already have those exams with the same end date.' : undefined });
+        return { count: 0 };
+      }
+      await R.addInvites(payload);
+      const students = new Set(payload.map(r => lc(r.email)));
+      P.notify({ type: 'success', title: (label || 'Access granted') + ': ' + students.size + ' student' + (students.size === 1 ? '' : 's') + ', ' + payload.length + ' grant' + (payload.length === 1 ? '' : 's') + '.',
+                 detail: [unchanged ? unchanged + ' already in place, left as is.' : '',
+                          ensure.created.length ? 'New exam code' + (ensure.created.length === 1 ? '' : 's') + ' created: ' + ensure.created.join(', ') : ''].filter(Boolean) });
+      await refreshCodes();
+      await refreshInvites();
+      if (sendEmail) await emailStudents([...students]);
+      return { count: payload.length };
+    }
+
+    /* One invite email per student: their earliest live invite (a second id for the same
+       unconfirmed email would make send-invites recreate the account and kill the first link). */
+    async function emailStudents(emails) {
+      const want = new Set(emails.map(lc));
+      if (!want.size) return;
+      try {
+        const all = await R.listAllInvitesAdmin();
+        const ids = A.oneInvitePerEmail(all.filter(r => want.has(lc(r.email))), A.codesByCode(codes), new Date());
+        if (!ids.length) { P.notify({ type: 'info', title: 'No invite emails needed — no live access to email about.' }); return; }
+        P.notify({ type: 'info', title: 'Sending ' + ids.length + ' invite email' + (ids.length === 1 ? '' : 's') + '…' });
+        const res = await R.sendInviteEmailsChunked(ids);
+        notifyEmailResults(res.results);
+        await refreshInvites();
+      } catch (e) { fail("Invite emails could not be sent.", e); }
+    }
+    function notifyEmailResults(results) {
+      const rs = results || [];
+      const sent = rs.filter(r => r.status === 'sent' || r.status === 'resent').length;
+      const dup = rs.filter(r => r.status === 'already_registered').length;
+      const skip = rs.filter(r => String(r.status).indexOf('skipped') === 0).length;
+      const failed = rs.filter(r => r.status === 'failed');
+      const detail = [];
+      if (dup) detail.push(dup + ' already had an account — the new exams appear on their next login.');
+      if (skip) detail.push(skip + ' skipped (revoked, paused code or access ended).');
+      P.notify({ type: 'success', title: sent ? sent + ' invite email' + (sent === 1 ? '' : 's') + ' sent.' : 'No new emails needed.', detail });
+      if (failed.length) P.notify({ type: 'error', title: failed.length + ' invite email' + (failed.length === 1 ? '' : 's') + ' failed',
+        detail: failed.map(f => f.email + ' (' + (f.detail || f.status) + ')') });
+    }
+
+    let granting = false;
+    document.getElementById('grantBtn').addEventListener('click', async () => {
+      if (granting) return;
+      granting = true;
+      const btn = document.getElementById('grantBtn');
+      btn.disabled = true;
+      try {
+      const emailsEl = document.getElementById('grantEmails');
+      await refreshInvites();
+      lookupKnown(A.parseEmails(emailsEl.value).emails);
+      const { parsed, examIds, mode, plan } = currentPlan();
+      updatePreview();
+      markInvalid(emailsEl, !parsed.emails.length || parsed.invalid.length);
+      markInvalid(document.getElementById('grantExams'), !examIds.length);
+      markInvalid(document.getElementById('grantMonthsSet'), mode === undefined);
+      if (!parsed.emails.length) { P.notify({ type: 'error', title: 'Enter at least one student email.' }); return; }
+      if (parsed.invalid.length) { P.notify({ type: 'error', title: 'Fix the invalid emails first', detail: parsed.invalid }); return; }
+      if (!examIds.length) { P.notify({ type: 'error', title: 'Tick at least one exam.' }); return; }
+      if (mode === undefined) { P.notify({ type: 'error', title: 'Pick an access duration.' }); return; }
+      if (plan.errors.length) {
+        P.notify({ type: 'error', title: plan.errors.length + ' student' + (plan.errors.length === 1 ? '' : 's') + ' need a duration',
+                   detail: plan.errors.map(x => x.email + ' — ' + x.msg).concat(['Pick 2 months, 6 months or No limit for them.']) });
+        return;
+      }
+      try {
+        const res = await writeGrants(plan.rows, { sendEmail: document.getElementById('grantSendEmail').checked });
+        if (res.count) { emailsEl.value = ''; knownFor = ''; known = []; updatePreview(); }
+      } catch (e) {
+        if (e.code === 'INVITE_ROWS_INVALID' && e.rows) P.notify({ type: 'error', title: 'Some rows were rejected', detail: e.rows.map(r => r.id + ': ' + r.msg) });
+        else fail("Access could not be granted.", e);
+      }
+      } finally { granting = false; btn.disabled = false; }
+    });
+
+    /* ---------- bulk Excel/CSV: one row per student, several exams per cell ---------- */
     const state = { rows: [], errors: [] };
     const dz = document.getElementById('inviteDrop'), fi = document.getElementById('inviteFile');
     dz.addEventListener('click', (e) => { if (e.target.id !== 'inviteTplLink') fi.click(); });
@@ -342,24 +501,20 @@
     dz.addEventListener('drop', (e) => { const f = e.dataTransfer.files && e.dataTransfer.files[0]; if (f) readInviteFile(f); });
     fi.addEventListener('change', () => { if (fi.files[0]) readInviteFile(fi.files[0]); });
 
-    function setInviteStatus(msg) { document.getElementById('inviteStatus').textContent = msg || ""; }
-
     async function readInviteFile(f) {
-      setInviteStatus("Reading " + f.name + "…");
+      P.notify({ type: 'info', title: "Reading " + f.name + "…" });
       try {
         const buf = await f.arrayBuffer();
         let rows = [];
         if (/\.csv$/i.test(f.name)) {
-          const text = new TextDecoder().decode(buf);
-          rows = parseInviteCsv(text);
+          rows = parseInviteCsv(new TextDecoder().decode(buf));
         } else {
           if (!window.XLSX) throw new Error("Excel parser (SheetJS CDN) failed to load — check network or use CSV.");
           const wb = window.XLSX.read(buf, { type: 'array' });
-          const ws = wb.Sheets[wb.SheetNames[0]];
-          const json = window.XLSX.utils.sheet_to_json(ws, { defval: "" });
+          const json = window.XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: "" });
           rows = json.map(r => ({
             email: String(r.email || r.Email || r.EMAIL || r.email_id || r.Email_Id || "").trim(),
-            exam_code: String(r.exam_code || r.examCode || r.code || r.Code || r.EXAM_CODE || "").trim(),
+            exam_code: String(r.exam_code || r.examCode || r.exams || r.Exams || r.code || r.Code || r.EXAM_CODE || "").trim(),
             access_months: String(r.access_months != null ? r.access_months : (r.Access_Months || r.ACCESS_MONTHS || r.months || "")).trim()
           }));
         }
@@ -384,36 +539,33 @@
     }
 
     async function validateInviteRows(rows) {
-      // End dates for every email in the file, from the database (not the 1000-row list).
-      let known = invites;
-      try { known = await R.invitesForEmails(rows.map(r => r.email)); }
-      catch (e) { console.warn('[access] end-date lookup fell back to loaded list:', e); }
-      const errs = [];
-      const byCode = {};
-      codes.forEach(c => { byCode[c.code] = c; });
-      const seen = new Set();
-      const good = [];
-      const fileEnds = {};   // email -> end date set by an earlier row in this file
+      // End dates for every email in the file, from a fresh full paged list (no 1000-row cut-off).
+      await refreshInvites();
+      const knownBulk = invites;
+      const errs = [], good = [], seen = new Set(), fileEnds = {};
       const now = new Date();
       rows.forEach((r, i) => {
         const tag = "row " + (i + 1) + (r.email ? " (" + r.email + ")" : "");
-        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(r.email || "")) { errs.push({ id: tag, msg: "invalid email" }); return; }
-        const code = String(r.exam_code || "").trim().toUpperCase();
-        if (!code) { errs.push({ id: tag, msg: "exam_code is required (create the code first)" }); return; }
-        if (!byCode[code]) { errs.push({ id: tag, msg: 'unknown exam_code "' + code + '"' }); return; }
-        const key = r.email.toLowerCase() + "|" + code;
-        if (seen.has(key)) { errs.push({ id: tag, msg: "duplicate row" }); return; }
+        const em = lc(r.email);
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { errs.push({ id: tag, msg: "invalid email" }); return; }
+        if (!String(r.exam_code || "").trim()) { errs.push({ id: tag, msg: "exam_code is required (an exam code, several separated by ; or AIGP-ALL)" }); return; }
+        const cell = A.parseExamCell(r.exam_code, { codes, exams });
+        if (cell.unknown.length) { errs.push({ id: tag, msg: 'unknown exam_code "' + cell.unknown.join('", "') + '"' }); return; }
+        if (!cell.examIds.length) { errs.push({ id: tag, msg: "no published exam matches" }); return; }
         let months;
         try { months = A.parseMonths(r.access_months); }
         catch (e) { errs.push({ id: tag, msg: "access_months must be 2, 6 or none" }); return; }
-        const em = r.email.trim().toLowerCase();
-        const existing = em in fileEnds ? fileEnds[em] : A.existingEnd(known, em);
+        const existing = em in fileEnds ? fileEnds[em] : A.existingEnd(knownBulk, em, now);
         let expiry;
         try { expiry = A.resolveExpiry(months, existing, now); }
         catch (e) { errs.push({ id: tag, msg: "access_months required for a new student" }); return; }
         fileEnds[em] = expiry;
-        seen.add(key);
-        good.push({ email: r.email.trim(), exam_code: code, access_expires_at: expiry });
+        cell.examIds.forEach(id => {
+          const key = em + "|" + id;
+          if (seen.has(key)) return;
+          seen.add(key);
+          good.push({ email: em, exam_id: id, access_expires_at: expiry });
+        });
       });
       if (!rows.length) errs.push({ id: 'file', msg: 'No data rows found.' });
       if (rows.length > 2000) errs.push({ id: 'file', msg: 'Max 2000 rows per upload (got ' + rows.length + '). Split the file.' });
@@ -423,13 +575,18 @@
 
     function renderInvitePreview() {
       const ok = state.errors.length === 0 && state.rows.length > 0;
-      setInviteStatus(state.rows.length === 0 && state.errors.length === 0 ? "" :
-        (ok ? "✓ " + state.rows.length + " invites ready." : "✗ " + state.errors.length + " problem(s) in " + (state.rows.length + state.errors.length) + " rows."));
+      const students = new Set(state.rows.map(r => r.email)).size;
+      if (state.errors.length) {
+        P.notify({ type: 'error', title: state.errors.length + ' problem' + (state.errors.length === 1 ? '' : 's') + ' in the file — nothing was granted',
+                   detail: state.errors.slice(0, 8).map(e => e.id + ': ' + e.msg).concat(state.errors.length > 8 ? ['…and ' + (state.errors.length - 8) + ' more (see the table)'] : []) });
+      } else if (ok) {
+        P.notify({ type: 'success', title: 'File ready: ' + students + ' student' + (students === 1 ? '' : 's') + ', ' + state.rows.length + ' grants.', detail: 'Press "Grant all valid rows" to apply.' });
+      }
       document.getElementById('invitePreviewWrap').innerHTML =
         (state.errors.length ? '<table class="val-table"><thead><tr><th>Row</th><th>Issue</th></tr></thead><tbody>' +
           state.errors.map(e => '<tr><td>' + P.esc(e.id) + '</td><td>' + P.esc(e.msg) + '</td></tr>').join('') + '</tbody></table>' : '') +
         (state.rows.length ? '<p class="help">First ' + Math.min(5, state.rows.length) + ' of ' + state.rows.length + ': ' +
-          state.rows.slice(0, 5).map(r => P.esc(r.email) + ' → ' + P.esc(r.exam_code) + ' (' + P.esc(r.access_expires_at ? 'until ' + A.fmtDate(r.access_expires_at) : 'no limit') + ')').join('; ') + '</p>' : '');
+          state.rows.slice(0, 5).map(r => P.esc(r.email) + ' → ' + P.esc(examTitle(r.exam_id)) + ' (' + P.esc(r.access_expires_at ? 'until ' + A.fmtDate(r.access_expires_at) : 'no limit') + ')').join('; ') + '</p>' : '');
       document.getElementById('addBulkBtn').disabled = !ok;
     }
 
@@ -438,17 +595,13 @@
       const btn = document.getElementById('addBulkBtn');
       btn.disabled = true;
       try {
-        const res = await R.addInvites(state.rows);
-        setInviteStatus("✓ Added " + res.count + " invites. Students use email + code to set their password.");
-        P.toast("Bulk invites added.");
+        await writeGrants(state.rows, { sendEmail: document.getElementById('bulkSendEmail').checked, label: 'Bulk access granted' });
         state.rows = []; state.errors = [];
         document.getElementById('inviteFile').value = "";
-        renderInvitePreview();
-        await refreshInvites();
+        document.getElementById('invitePreviewWrap').innerHTML = '';
       } catch (e) {
-        if (e.code === 'INVITE_ROWS_INVALID' && e.rows) {
-          state.errors = e.rows; renderInvitePreview();
-        } else setInviteStatus("✗ " + P.friendlyError(e));
+        if (e.code === 'INVITE_ROWS_INVALID' && e.rows) { state.errors = e.rows; renderInvitePreview(); }
+        else fail("Bulk grant failed.", e);
         btn.disabled = false;
       }
     });
@@ -459,7 +612,7 @@
         if (!r.ok) throw new Error('missing');
         return r.text();
       }).then(saveInviteTemplate).catch(() => saveInviteTemplate(
-        "# OMNyra invite template (access_months: 2, 6 or none; blank = reuse existing end date)\nemail,exam_code,access_months\nstudent1@example.com,CHANGE-ME,6\n"));
+        "# OMNyra invite template (access_months: 2, 6 or none; blank = reuse existing end date)\n# exam_code: one code, several separated by ; or AIGP-ALL\nemail,exam_code,access_months\nstudent1@example.com,AIGP-ALL,6\n"));
     });
     function saveInviteTemplate(text) {
       const a = document.createElement('a');
@@ -467,133 +620,178 @@
       a.download = 'invite-template.csv';
       document.body.appendChild(a); a.click();
       setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+      P.notify({ type: 'success', title: 'Template downloaded.' });
     }
 
-    /* ---------- invites list ---------- */
+    /* ---------- Students: one row per email ---------- */
+    let students = [];
     async function refreshInvites() {
       try {
-        invites = await R.listInvitesAdmin({ limit: 1000 });
-        renderInvites();
+        invites = await R.listAllInvitesAdmin();
+        renderStudents();
+        renderTopUp();
       } catch (e) {
-        document.getElementById('inviteMeta').textContent = 'Could not load invites.';
-        document.getElementById('inviteRows').innerHTML = '<tr><td colspan="8">' + P.esc(P.friendlyError(e)) + '</td></tr>';
+        document.getElementById('inviteMeta').textContent = 'Could not load students.';
+        document.getElementById('studentRows').innerHTML = '<tr><td colspan="6">—</td></tr>';
+        fail("Could not load students.", e);
       }
     }
-    function renderInvites() {
-      const fc = document.getElementById('filterCode').value;
-      const fe = document.getElementById('filterExam').value;
-      const q = document.getElementById('inviteSearch').value.trim().toLowerCase();
-      const rows = invites.filter(r =>
-        (!fc || r.exam_code === fc) && (!fe || r.exam_id === fe) &&
-        (!q || (r.email || '').toLowerCase().includes(q)));
-      document.getElementById('inviteMeta').textContent = rows.length + ' of ' + invites.length + ' invites';
-      document.getElementById('inviteRows').innerHTML = rows.map(r => {
-        const pill = r.status === 'revoked' ? '<span class="badge soon">revoked</span>'
-          : (r.status === 'registered' ? '<span class="badge open">registered</span>' : '<span class="badge soon">invited</span>');
-        const emailed = r.emailed_at ? new Date(r.emailed_at).toLocaleDateString() : '—';
-        const acc = A.accessLabel(r.access_expires_at);
-        const accCell = acc.expired ? P.esc(acc.text) + '<br><span class="badge soon">expired</span>' : P.esc(acc.text);
-        const extendBtn = (r.status === 'revoked' || !r.access_expires_at) ? '' : '<button class="btn btn-outline" data-extend="' + r.id + '">Extend</button> ';
-        const mailBtn = r.status === 'revoked' ? '' : '<button class="btn btn-outline" data-email="' + r.id + '">Email</button> ';
-        const action = r.status === 'revoked'
-          ? '<button class="btn btn-outline" data-reinstate="' + r.id + '">Reinstate</button>'
-          : '<button class="btn btn-ghost" data-revoke="' + r.id + '">Revoke</button>';
-        return '<tr><td><strong>' + P.esc(r.email) + '</strong></td>' +
-          '<td><strong>' + P.esc(r.exam_code) + '</strong></td>' +
-          '<td>' + P.esc(examTitle(r.exam_id)) + '<br><span class="help">' + P.esc(r.exam_id) + '</span></td>' +
-          '<td>' + pill + '</td>' +
-          '<td class="help">' + accCell + '</td>' +
-          '<td class="help">' + emailed + '</td>' +
-          '<td class="help">' + (r.created_at ? new Date(r.created_at).toLocaleDateString() : '—') + '</td>' +
-          '<td>' + mailBtn + extendBtn + action + '</td></tr>';
-      }).join('') || '<tr><td colspan="8">No invites yet — add the first one above.</td></tr>';
+    function filteredStudents() {
+      const q = lc(document.getElementById('studentSearch').value);
+      const ex = document.getElementById('studentExam').value;
+      const st = document.getElementById('studentStatus').value;
+      return students.filter(s => (!q || s.email.includes(q)) && (!st || s.status === st) &&
+        (!ex || s.invites.some(r => r.exam_id === ex && r.status !== 'revoked')));
     }
-    ['filterCode','filterExam'].forEach(id => document.getElementById(id).addEventListener('change', renderInvites));
-    document.getElementById('inviteSearch').addEventListener('input', renderInvites);
-    document.getElementById('inviteRows').addEventListener('click', async (e) => {
-      const ext = e.target.closest('[data-extend]');
-      if (ext && !ext.disabled) {
-        const row = invites.find(r => r.id === ext.getAttribute('data-extend'));
-        if (!row) return;
-        const ans = window.prompt('Extend access for ' + row.email + ' by how many months? Enter 2 or 6.', '6');
-        if (ans === null) return;
-        let n;
-        try { n = A.parseMonths(ans); } catch (ex) { n = undefined; }
-        if (n !== 2 && n !== 6) { P.toast('Enter 2 or 6.'); return; }
-        // Every live invite of this email sharing this end date = the same purchase.
-        const same = invites.filter(r => r.email.toLowerCase() === row.email.toLowerCase() &&
-          r.status !== 'revoked' && (r.access_expires_at || null) === (row.access_expires_at || null));
-        const end = A.extendEnd(row.access_expires_at, n, new Date());
-        if (!window.confirm('Set access until ' + A.fmtDate(end) + ' on ' + same.length + ' invite(s) for ' + row.email + '?')) return;
-        ext.disabled = true;
-        try {
-          await R.extendInvites(same.map(r => r.id), end);
-          P.toast('Access extended to ' + A.fmtDate(end) + '.');
-          await refreshInvites();
-        } catch (ex) { ext.disabled = false; P.toast(P.friendlyError(ex)); }
-        return;
-      }
-      const mail = e.target.closest('[data-email]');
-      if (mail && !mail.disabled) {
-        const id = mail.getAttribute('data-email');
-        mail.disabled = true;
-        setEmailStatus("Sending invite email…");
-        try {
-          const res = await R.sendInviteEmails([id]);
-          setEmailStatus(summarizeInviteResults(res.results));
-          await refreshInvites();
-        } catch (ex) { setEmailStatus("✗ " + P.friendlyError(ex)); mail.disabled = false; }
-        return;
-      }
-      const rev = e.target.closest('[data-revoke]'), rei = e.target.closest('[data-reinstate]');
-      const el = rev || rei;
-      if (!el || el.disabled) return;
-      const id = el.getAttribute('data-revoke') || el.getAttribute('data-reinstate');
-      const to = rev ? 'revoked' : 'invited';
-      if (rev && !window.confirm('Revoke this invite? The student loses exam access instantly.')) return;
-      el.disabled = true;
-      try { await R.setInviteStatus(id, to); await refreshInvites(); }
-      catch (ex) { el.disabled = false; P.toast(P.friendlyError(ex)); }
+    const STATUS_PILL = {
+      registered: '<span class="badge open">registered</span>',
+      invited: '<span class="badge soon">invited</span>',
+      expired: '<span class="badge soon">access ended</span>',
+      revoked: '<span class="badge soon">revoked</span>'
+    };
+    function renderStudents() {
+      const byCode = A.codesByCode(codes);
+      const now = new Date();
+      students = A.groupByStudent(invites, byCode, now);
+      const rows = filteredStudents();
+      document.getElementById('inviteMeta').textContent = rows.length + ' of ' + students.length + ' students · ' + invites.length + ' grants';
+      document.getElementById('studentRows').innerHTML = rows.map(s => {
+        const em = P.esc(s.email);
+        const chips = s.invites.slice().sort((a, b) => a.exam_id.localeCompare(b.exam_id, undefined, { numeric: true })).map(r => {
+          const live = A.isLiveInvite(r, byCode, now);
+          const cls = r.status === 'revoked' ? 'chip-revoked' : (live ? 'chip-live' : 'chip-ended');
+          const btn = r.status === 'revoked'
+            ? '<button class="chip-btn" data-reinstate-one="' + P.esc(r.id) + '" title="Reinstate" aria-label="Reinstate ' + P.esc(examTitle(r.exam_id)) + '">↺</button>'
+            : '<button class="chip-btn" data-revoke-one="' + P.esc(r.id) + '" title="Revoke" aria-label="Revoke ' + P.esc(examTitle(r.exam_id)) + '">×</button>';
+          return '<span class="chip ' + cls + '" title="' + P.esc(r.exam_code) + '">' + P.esc(examTitle(r.exam_id)) + btn + '</span>';
+        }).join('');
+        const until = s.accessUntil === undefined ? '—'
+          : s.accessUntil === null ? 'No limit'
+          : P.esc(A.fmtDate(s.accessUntil)) + (s.status === 'expired' ? '<br><span class="badge soon">ended</span>' : '');
+        const canExtend = s.status !== 'revoked' && s.accessUntil !== null;
+        const actions = [
+          s.status !== 'revoked' ? '<button class="btn btn-outline" data-add-exams="' + em + '">Add exams</button>' : '',
+          canExtend ? '<button class="btn btn-outline" data-extend-all="' + em + '">Extend all</button>' +
+            '<span class="extend-inline" data-extend-box="' + em + '" hidden><select aria-label="Extend by"><option value="6">+6 months</option><option value="2">+2 months</option></select>' +
+            '<button class="btn btn-primary" data-extend-apply="' + em + '">Apply</button></span>' : '',
+          (s.status === 'invited' || s.status === 'registered') ? '<button class="btn btn-outline" data-resend="' + em + '">Resend email</button>' : '',
+          s.status === 'revoked'
+            ? '<button class="btn btn-outline" data-reinstate-all="' + em + '">Reinstate all</button>'
+            : '<button class="btn btn-ghost" data-revoke-all="' + em + '">Revoke all</button>'
+        ].join(' ');
+        return '<tr><td><strong>' + em + '</strong></td><td><div class="chips">' + chips + '</div></td>' +
+          '<td>' + STATUS_PILL[s.status] + '</td><td class="help">' + until + '</td>' +
+          '<td class="help">' + (s.emailedAt ? new Date(s.emailedAt).toLocaleDateString() : '—') + '</td>' +
+          '<td class="row-actions">' + actions + '</td></tr>';
+      }).join('') || '<tr><td colspan="6">' + (students.length ? 'No students match the filters.' : 'No students yet — grant access above.') + '</td></tr>';
+    }
+    ['studentExam', 'studentStatus'].forEach(id => document.getElementById(id).addEventListener('change', renderStudents));
+    document.getElementById('studentSearch').addEventListener('input', renderStudents);
+
+    const studentOf = (email) => students.find(s => s.email === lc(email));
+    async function setStatuses(ids, to) {
+      for (const id of ids) await R.setInviteStatus(id, to);
+    }
+    document.getElementById('studentRows').addEventListener('click', async (e) => {
+      const t = e.target.closest('button');
+      if (!t || t.disabled) return;
+      const attr = ['data-revoke-one', 'data-reinstate-one', 'data-add-exams', 'data-extend-all', 'data-extend-apply',
+                    'data-revoke-all', 'data-reinstate-all', 'data-resend'].find(a => t.hasAttribute(a));
+      if (!attr) return;
+      const val = t.getAttribute(attr);
+      try {
+        if (attr === 'data-add-exams') {
+          const box = document.getElementById('grantEmails');
+          box.value = val;
+          box.dispatchEvent(new Event('input'));
+          document.querySelector('[aria-label="Grant access"]').scrollIntoView({ behavior: 'smooth', block: 'start' });
+          P.notify({ type: 'info', title: 'Tick the exams to add for ' + val + ', then press Grant access.' });
+          return;
+        }
+        if (attr === 'data-extend-all') {
+          const box = document.querySelector('[data-extend-box="' + CSS.escape(val) + '"]');
+          if (box) box.hidden = !box.hidden;
+          return;
+        }
+        const s = studentOf(val);
+        if (attr === 'data-revoke-one' || attr === 'data-reinstate-one') {
+          const r = invites.find(x => x.id === val);
+          if (!r) return;
+          const title = examTitle(r.exam_id);
+          if (attr === 'data-revoke-one' && !window.confirm('Revoke ' + title + ' for ' + r.email + '? They lose that exam instantly.')) return;
+          t.disabled = true;
+          await R.setInviteStatus(val, attr === 'data-revoke-one' ? 'revoked' : 'invited');
+          P.notify({ type: 'success', title: title + (attr === 'data-revoke-one' ? ' revoked' : ' reinstated') + ' for ' + r.email + '.' });
+        } else if (attr === 'data-extend-apply') {
+          const n = Number(t.parentNode.querySelector('select').value);
+          const ids = s.invites.filter(r => r.status !== 'revoked').map(r => r.id);
+          const end = A.extendEnd(s.accessUntil, n, new Date());
+          if (!window.confirm('Set access until ' + A.fmtDate(end) + ' on all ' + ids.length + ' exam(s) for ' + s.email + '?')) return;
+          t.disabled = true;
+          await R.extendInvites(ids, end);
+          P.notify({ type: 'success', title: 'Access for ' + s.email + ' extended to ' + A.fmtDate(end) + '.' });
+        } else if (attr === 'data-revoke-all') {
+          const ids = s.invites.filter(r => r.status !== 'revoked').map(r => r.id);
+          if (!window.confirm('Revoke all ' + ids.length + ' exam(s) for ' + s.email + '? They lose access instantly.')) return;
+          t.disabled = true;
+          await setStatuses(ids, 'revoked');
+          P.notify({ type: 'success', title: 'All access revoked for ' + s.email + '.' });
+        } else if (attr === 'data-reinstate-all') {
+          const ids = s.invites.filter(r => r.status === 'revoked').map(r => r.id);
+          t.disabled = true;
+          await setStatuses(ids, 'invited');
+          P.notify({ type: 'success', title: ids.length + ' exam(s) reinstated for ' + s.email + '.' });
+        } else if (attr === 'data-resend') {
+          t.disabled = true;
+          await emailStudents([s.email]);
+          return;
+        }
+        await refreshInvites();
+      } catch (ex) { t.disabled = false; fail('That change could not be saved.', ex); }
     });
 
-    function setEmailStatus(msg) { const el = document.getElementById('emailStatus'); if (el) el.textContent = msg || ""; }
-    function summarizeInviteResults(results) {
-      const rs = results || [];
-      const sent = rs.filter(r => r.status === 'sent' || r.status === 'resent').length;
-      const dup = rs.filter(r => r.status === 'already_registered').length;
-      const skip = rs.filter(r => String(r.status).indexOf('skipped') === 0).length;
-      const fail = rs.filter(r => r.status === 'failed');
-      let msg = sent
-        ? "✓ " + sent + " invite email(s) sent."
-        : "✓ No new emails needed — account(s) already exist, new exams appear on their next login.";
-      if (dup) msg += " " + dup + " already had accounts (access was still granted — no email required).";
-      if (skip) msg += " " + skip + " skipped (revoked/paused code).";
-      if (fail.length) msg += " ✗ " + fail.length + " failed: " + fail.slice(0, 3).map(f => f.email + " (" + (f.detail || f.status) + ")").join("; ");
-      return msg;
+    /* ---------- top-up banner: published AIGP mocks that live AIGP students lack ---------- */
+    const topUpNow = () => A.topUpCandidates({ invites, codes, exams, family: A.AIGP_FAMILY, now: new Date() });
+    const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+    function renderTopUp() {
+      const cands = topUpNow();
+      const banner = document.getElementById('topUpBanner');
+      banner.hidden = !cands.length;
+      if (!cands.length) return;
+      const total = cands.filter(c => !c.blocked).reduce((n, c) => n + c.students.length, 0);
+      document.getElementById('topUpLines').innerHTML = cands.map(c => c.blocked
+        ? '<li><strong>' + P.esc(c.title) + '</strong> — skipped: its code is paused (' + plural(c.students.length, 'student') + ' would get it).</li>'
+        : '<li><strong>' + P.esc(c.title) + '</strong> was published. ' + plural(c.students.length, 'student') + ' with live AIGP access ' + (c.students.length === 1 ? "doesn't" : "don't") + ' have it.</li>').join('');
+      document.getElementById('topUpNames').innerHTML = cands.filter(c => !c.blocked).map(c =>
+        '<p><strong>' + P.esc(c.title) + '</strong></p><ul>' + c.students.map(st =>
+          '<li>' + P.esc(st.email) + ' — ' + (st.access_expires_at ? 'until ' + P.esc(A.fmtDate(st.access_expires_at)) : 'no limit') + '</li>').join('') + '</ul>').join('');
+      const btn = document.getElementById('topUpBtn');
+      btn.textContent = 'Top up ' + plural(total, 'grant');
+      btn.disabled = total === 0;
     }
-
-    function listedInviteIds() {
-      const fc = document.getElementById('filterCode').value;
-      const fe = document.getElementById('filterExam').value;
-      const q = document.getElementById('inviteSearch').value.trim().toLowerCase();
-      return invites.filter(r =>
-        (!fc || r.exam_code === fc) && (!fe || r.exam_id === fe) &&
-        (!q || (r.email || '').toLowerCase().includes(q)) &&
-        r.status !== 'revoked').map(r => r.id);
-    }
-    document.getElementById('emailAllBtn').addEventListener('click', async () => {
-      const ids = listedInviteIds();
-      const btn = document.getElementById('emailAllBtn');
-      if (!ids.length) { setEmailStatus("Nothing to email — no active invites in the current filter."); return; }
-      if (!window.confirm("Send invite emails to " + ids.length + " student(s)? Each gets a set-password link from omnyra.training@gmail.com.")) return;
+    document.getElementById('topUpReview').addEventListener('click', () => {
+      const names = document.getElementById('topUpNames'), b = document.getElementById('topUpReview');
+      names.hidden = !names.hidden;
+      b.setAttribute('aria-expanded', String(!names.hidden));
+      b.textContent = names.hidden ? 'Review names' : 'Hide names';
+    });
+    document.getElementById('topUpBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('topUpBtn');
+      const rows = [];
+      topUpNow().filter(c => !c.blocked).forEach(c => c.students.forEach(st => rows.push({ email: st.email, exam_id: c.exam_id, access_expires_at: st.access_expires_at })));
+      if (!rows.length) return;
+      const people = new Set(rows.map(r => r.email)).size;
+      if (!window.confirm('Give ' + plural(rows.length, 'new mock grant') + ' to ' + plural(people, 'student') + ', each ending on their current end date? No emails are sent.')) return;
       btn.disabled = true;
-      setEmailStatus("Sending " + ids.length + " invite email(s)…");
-      try {
-        const res = await R.sendInviteEmails(ids);
-        setEmailStatus(summarizeInviteResults(res.results));
-        await refreshInvites();
-      } catch (e) { setEmailStatus("✗ " + P.friendlyError(e)); }
-      finally { btn.disabled = false; }
+      try { await writeGrants(rows, { sendEmail: false, label: 'Top-up done' }); }
+      catch (e) { fail('Top-up failed.', e); }
+      finally { btn.disabled = false; renderTopUp(); }
+    });
+
+    document.getElementById('emailAllBtn').addEventListener('click', async () => {
+      const emails = filteredStudents().filter(s => s.status === 'invited' || s.status === 'registered').map(s => s.email);
+      if (emails.length && window.confirm("Send one invite email to each of " + emails.length + " student(s)? Each gets a set-password link from omnyra.training@gmail.com.")) await emailStudents(emails);
+      else if (!emails.length) P.notify({ type: 'info', title: 'Nothing to email — no students with live access in the current filter.' });
     });
 
     await boot();

@@ -107,7 +107,8 @@
     try {
       guard = await R.requireAdmin("login.html");
     } catch (e) {
-      document.getElementById('sessionLine').textContent = P.friendlyError(e) + " Returning to admin sign-in…";
+      document.getElementById('sessionLine').textContent = "Returning to admin sign-in…";
+      P.notify({ type: 'error', title: 'Admin sign-in required', detail: P.friendlyError(e) });
       setTimeout(() => window.location.replace("login.html"), 1600);
       throw e;
     }
@@ -134,6 +135,7 @@
       render();
     } catch (e) {
       document.getElementById('progressMeta').textContent = 'Could not load progress.';
+      P.notify({ type: 'error', title: 'Could not load progress.', detail: P.friendlyError(e) });
       document.getElementById('progressRows').innerHTML = '<tr><td colspan="6">' + P.esc(P.friendlyError(e)) + '</td></tr>';
     }
 

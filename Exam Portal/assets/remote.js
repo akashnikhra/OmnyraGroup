@@ -529,6 +529,59 @@ async function sendInviteEmails(inviteIds, redirectBase) {
 }
 
 /* ---------------- catalog + questions (answer-stripped remotely) ---------------- */
+/* ---------------- admin: grant-access helpers (client only, existing tables) ----------------
+ * listAllInvitesAdmin: every invite row. PostgREST caps a response at 1000
+ * rows, so page with .range() until a short page comes back.
+ * ensureCodesForExams: the code each exam is granted through. Reuses the
+ * newest active code; creates "<EXAM-ID>" (label "auto") when the exam has
+ * none; reports exams whose only codes are paused/expired as blocked.
+ * sendInviteEmailsChunked: send-invites takes at most 200 ids per call. */
+const INVITE_PAGE = 1000;
+async function listAllInvitesAdmin() {
+  const sb = needSb();
+  if (!(await isAdmin())) throw notAdminError();
+  const out = [];
+  for (let from = 0; ; from += INVITE_PAGE) {
+    const { data, error } = await sb.from("exam_invites")
+      .select("id,email,exam_code,exam_id,status,emailed_at,access_expires_at,created_at,updated_at")
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, from + INVITE_PAGE - 1);
+    if (error) throw error;
+    out.push(...(data || []));
+    if (!data || data.length < INVITE_PAGE) break;
+  }
+  return out;
+}
+
+async function ensureCodesForExams(examIds) {
+  const A = window.OmnyraAccess;
+  const codes = await listExamCodes();
+  const taken = codes.map(c => c.code);
+  const map = {}, created = [], blocked = [];
+  for (const id of [...new Set(examIds || [])]) {
+    const pick = A.pickCodeForExam(codes, id, new Date());
+    if (pick && pick.code) { map[id] = pick.code; continue; }
+    if (pick && pick.blocked) { blocked.push(id); continue; }
+    const code = A.autoCodeName(id, taken);
+    await createExamCode({ code, examId: id, label: "auto" });
+    taken.push(code);
+    map[id] = code;
+    created.push(code);
+  }
+  return { map, created, blocked };
+}
+
+async function sendInviteEmailsChunked(ids) {
+  const list = (ids || []).filter(Boolean);
+  const results = [];
+  for (let i = 0; i < list.length; i += 200) {
+    const res = await sendInviteEmails(list.slice(i, i + 200));
+    results.push(...((res && res.results) || []));
+  }
+  return { results };
+}
+
 function toNormalizedExam(row) {
   return {
     id: row.id, title: row.title, description: row.description || "",
@@ -708,6 +761,7 @@ window.OmnyraRemote = {
   myExamIds, myInvites, myAccessUntil, myExpiredAccess,
   listExamCodes, createExamCode, setExamCodeActive,
   listInvitesAdmin, invitesForEmails, addInvites, extendInvites, setInviteStatus, normalizeCode, sendInviteEmails,
+  listAllInvitesAdmin, ensureCodesForExams, sendInviteEmailsChunked,
   listExams, listExamsAdmin, getQuestions,
   startAttempt, getAttemptById, getActiveAttempt, saveAnswers, loadAnswers, submitAttempt, getReview, getProgress,
   publishExam, setExamStatus, listStudentProgress

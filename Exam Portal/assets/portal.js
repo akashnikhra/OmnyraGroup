@@ -192,15 +192,72 @@
   }
 
   /* ---------------- misc UI ---------------- */
-  var toastTimer = null;
-  function toast(msg) {
-    var el = document.getElementById('toast');
-    if (!el) return;
-    el.textContent = msg;
-    el.classList.add('show');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2600);
+  /* Pop-up notifications: a stack in the top-right corner. success/info close
+     after 6000 ms (paused while hovered); warning/error stay until dismissed. */
+  var NOTIFY_MAX = 4, NOTIFY_MS = 6000, notifySeq = 0;
+  var NOTIFY_ICON = { success: '\u2713', info: 'i', warning: '!', error: '\u2715' };
+  function notifyStack() {
+    var s = document.getElementById('notifyStack');
+    if (!s) {
+      s = document.createElement('div');
+      s.id = 'notifyStack';
+      s.className = 'notify-stack';
+      s.setAttribute('aria-live', 'polite');
+      document.body.appendChild(s);
+    }
+    return s;
   }
+  function dismissNotify(id) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    clearTimeout(el._timer);
+    el.classList.add('leaving');
+    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 200);
+  }
+  function notify(opts) {
+    var o = typeof opts === 'string' ? { title: opts } : (opts || {});
+    var type = NOTIFY_ICON[o.type] ? o.type : 'info';
+    var sticky = type === 'warning' || type === 'error';
+    var stack = notifyStack();
+    var id = 'notify-' + (++notifySeq);
+    var el = document.createElement('div');
+    el.id = id;
+    el.className = 'notify notify-' + type;
+    el.setAttribute('role', sticky ? "alert" : 'status');
+    var icon = document.createElement('span');
+    icon.className = 'notify-icon'; icon.setAttribute('aria-hidden', 'true'); icon.textContent = NOTIFY_ICON[type];
+    var body = document.createElement('div');
+    body.className = 'notify-body';
+    var title = document.createElement('strong');
+    title.textContent = String(o.title == null ? '' : o.title);
+    body.appendChild(title);
+    if (Array.isArray(o.detail) && o.detail.length) {
+      var ul = document.createElement('ul');
+      o.detail.forEach(function (d) { var li = document.createElement('li'); li.textContent = String(d); ul.appendChild(li); });
+      body.appendChild(ul);
+    } else if (o.detail) {
+      var p = document.createElement('p');
+      p.textContent = String(o.detail);
+      body.appendChild(p);
+    }
+    var close = document.createElement('button');
+    close.type = 'button'; close.className = 'notify-close'; close.setAttribute('aria-label', 'Dismiss');
+    close.textContent = '\u00d7';
+    close.addEventListener('click', function () { dismissNotify(id); });
+    el.appendChild(icon); el.appendChild(body); el.appendChild(close);
+    stack.appendChild(el);
+    while (stack.children.length > NOTIFY_MAX) stack.removeChild(stack.firstChild);
+    var ms = o.timeout != null ? o.timeout : (sticky ? 0 : NOTIFY_MS);
+    if (ms > 0) {
+      var arm = function () { el._timer = setTimeout(function () { dismissNotify(id); }, ms); };
+      el.addEventListener('mouseenter', function () { clearTimeout(el._timer); });
+      el.addEventListener('mouseleave', arm);
+      arm();
+    }
+    return id;
+  }
+  /* Legacy one-liner: every existing P.toast(msg) call now shows an info pop-up. */
+  function toast(msg) { return notify({ type: 'info', title: msg }); }
   function openModal(id) { var m = document.getElementById(id); if (m) m.classList.add('open'); }
   function closeModal(id) { var m = document.getElementById(id); if (m) m.classList.remove('open'); }
   function esc(s) {
@@ -313,7 +370,7 @@
     mulberry32: mulberry32, shuffleSeeded: shuffleSeeded,
     getStudent: getStudent, saveStudent: saveStudent, ensureStudent: ensureStudent, studentKey: studentKey,
     recordResult: recordResult, getProgressFor: getProgressFor,
-    toast: toast, openModal: openModal, closeModal: closeModal,
+    toast: toast, notify: notify, dismissNotify: dismissNotify, openModal: openModal, closeModal: closeModal,
     watchInactivity: watchInactivity, INACTIVITY_MS: INACTIVITY_MS
   };
 })();
