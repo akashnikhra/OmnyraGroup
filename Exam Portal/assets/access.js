@@ -263,12 +263,28 @@
     return ids;
   }
 
+  /* Drop grants the student already holds unrevoked with the same end date, so a
+   * re-grant never rewrites (and resets the status of) an unchanged invite. */
+  function dropUnchanged(rows, invites) {
+    var held = {};
+    (invites || []).forEach(function (r) {
+      if (r.status === "revoked") return;
+      held[lc(r.email) + "|" + r.exam_id] = r.access_expires_at == null ? null : new Date(r.access_expires_at).getTime();
+    });
+    return (rows || []).filter(function (r) {
+      var k = lc(r.email) + "|" + r.exam_id;
+      if (!(k in held)) return true;
+      var end = r.access_expires_at == null ? null : new Date(r.access_expires_at).getTime();
+      return held[k] !== end;
+    });
+  }
+
   var api = { MONTHS: MONTHS, addMonths: addMonths, parseMonths: parseMonths, existingEnd: existingEnd,
               resolveExpiry: resolveExpiry, extendEnd: extendEnd, accessLabel: accessLabel, fmtDate: fmtDate,
               AIGP_FAMILY: AIGP_FAMILY, examFamily: examFamily, codesByCode: codesByCode, isLiveInvite: isLiveInvite,
               pickCodeForExam: pickCodeForExam, autoCodeName: autoCodeName, parseEmails: parseEmails,
               parseExamCell: parseExamCell, planGrant: planGrant, groupByStudent: groupByStudent,
-              topUpCandidates: topUpCandidates, oneInvitePerEmail: oneInvitePerEmail };
+              topUpCandidates: topUpCandidates, oneInvitePerEmail: oneInvitePerEmail, dropUnchanged: dropUnchanged };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.OmnyraAccess = api;
 })(typeof window !== "undefined" ? window : this);

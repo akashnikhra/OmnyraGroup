@@ -119,5 +119,33 @@ class StudentsViewTests(unittest.TestCase):
         self.assertNotIn("setEmailStatus(", self.h)
 
 
+class TopUpBannerTests(unittest.TestCase):
+    def setUp(self):
+        self.h = read("admin/access.html")
+
+    def handler(self):
+        start = self.h.index("getElementById('topUpBtn').addEventListener")
+        return self.h[start:self.h.index("\n    });", start)]
+
+    def test_banner_markup(self):
+        self.assertIn('<section id="topUpBanner"', self.h)
+        self.assertRegex(self.h, r'<section id="topUpBanner"[^>]*\shidden')
+        self.assertIn('id="topUpBtn"', self.h)
+        self.assertIn('id="topUpReview"', self.h)
+        self.assertIn("A.topUpCandidates(", self.h)
+
+    def test_top_up_confirms_then_writes_without_email(self):
+        body = self.handler()
+        self.assertIn("window.confirm(", body)
+        self.assertIn("writeGrants(", body)
+        self.assertLess(body.index("window.confirm("), body.index("writeGrants("))
+        self.assertIn("sendEmail: false", body)
+        self.assertNotIn("sendInviteEmails", body)
+        self.assertNotIn("emailStudents(", body)
+
+    def test_top_up_keeps_each_students_end(self):
+        self.assertIn("access_expires_at: st.access_expires_at", self.h)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -200,3 +200,19 @@ test("oneInvitePerEmail: earliest live invite only", () => {
   ], byCode, NOW);
   assert.deepEqual(ids, ["early"]);
 });
+
+test("dropUnchanged: skips grants the student already has with the same end", () => {
+  const have = [
+    inv("1", "a@x.com", "AIGP-1-NEW", "aigp-practice-1", "2027-02-17T00:00:00.000Z"),
+    inv("2", "a@x.com", "AIGP-5", "aigp-practice-5", null, "revoked"),
+    inv("3", "b@x.com", "AIGP-1-NEW", "aigp-practice-1", null),
+  ];
+  const rows = [
+    { email: "A@x.com", exam_id: "aigp-practice-1", access_expires_at: "2027-02-17T00:00:00.000Z" }, // same → drop
+    { email: "a@x.com", exam_id: "aigp-practice-5", access_expires_at: null },                       // revoked → keep (reinstates)
+    { email: "b@x.com", exam_id: "aigp-practice-1", access_expires_at: null },                       // same no-limit → drop
+    { email: "b@x.com", exam_id: "aigp-practice-1", access_expires_at: "2027-09-01T00:00:00.000Z" }, // new end → keep
+  ];
+  assert.deepEqual(A.dropUnchanged(rows, have).map(r => r.exam_id + "|" + r.email + "|" + r.access_expires_at), [
+    "aigp-practice-5|a@x.com|null", "aigp-practice-1|b@x.com|2027-09-01T00:00:00.000Z"]);
+});

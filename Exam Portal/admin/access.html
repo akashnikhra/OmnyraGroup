@@ -68,6 +68,19 @@
         </div>
       </section>
 
+      <section id="topUpBanner" class="section" aria-label="New mocks to top up" hidden>
+        <div class="card topup-card">
+          <h2 style="margin-top:0;font-size:1.1rem;">New AIGP mock ready for existing students</h2>
+          <ul id="topUpLines" class="topup-lines"></ul>
+          <p class="help" style="margin:6px 0 0;">Each student keeps their current end date. Students whose access has ended get nothing. No emails are sent — the mock appears on their next login.</p>
+          <div id="topUpNames" class="topup-names" hidden></div>
+          <div class="btn-row">
+            <button class="btn btn-outline" id="topUpReview" aria-expanded="false" aria-controls="topUpNames">Review names</button>
+            <button class="btn btn-primary" id="topUpBtn">Top up</button>
+          </div>
+        </div>
+      </section>
+
       <section class="section" aria-label="Grant access">
         <div class="section-head"><h2>1 · Grant access</h2><p>Several students × several exams, in one click.</p></div>
         <div class="admin-grid">
@@ -209,7 +222,7 @@
       throw e;
     }
     document.getElementById('sessionLine').textContent =
-      "Signed in as " + ((me && me.email) || "admin") + " · codes + invites below.";
+      "Signed in as " + ((me && me.email) || "admin") + " · grant access, manage students, top up new mocks.";
     document.getElementById('signOutBtn').addEventListener('click', async () => {
       await R.signOut();
       window.location.replace("login.html");
@@ -396,13 +409,19 @@
         P.notify({ type: 'warning', title: 'Skipped exams whose code is paused',
                    detail: ensure.blocked.map(examTitle).concat(['Reactivate the code under Advanced: exam codes to grant them.']) });
       }
-      const payload = rows.filter(r => ensure.map[r.exam_id])
+      const fresh = A.dropUnchanged(rows, invites);
+      const unchanged = rows.length - fresh.length;
+      const payload = fresh.filter(r => ensure.map[r.exam_id])
         .map(r => ({ email: r.email, exam_code: ensure.map[r.exam_id], access_expires_at: r.access_expires_at }));
-      if (!payload.length) return { count: 0 };
+      if (!payload.length) {
+        P.notify({ type: 'info', title: 'Nothing to change', detail: unchanged ? 'These students already have those exams with the same end date.' : undefined });
+        return { count: 0 };
+      }
       await R.addInvites(payload);
       const students = new Set(payload.map(r => lc(r.email)));
       P.notify({ type: 'success', title: (label || 'Access granted') + ': ' + students.size + ' student' + (students.size === 1 ? '' : 's') + ', ' + payload.length + ' grant' + (payload.length === 1 ? '' : 's') + '.',
-                 detail: ensure.created.length ? 'New exam code' + (ensure.created.length === 1 ? '' : 's') + ' created: ' + ensure.created.join(', ') : undefined });
+                 detail: [unchanged ? unchanged + ' already in place, left as is.' : '',
+                          ensure.created.length ? 'New exam code' + (ensure.created.length === 1 ? '' : 's') + ' created: ' + ensure.created.join(', ') : ''].filter(Boolean) });
       await refreshCodes();
       await refreshInvites();
       if (sendEmail) await emailStudents([...students]);
@@ -605,6 +624,7 @@
       try {
         invites = await R.listAllInvitesAdmin();
         renderStudents();
+        renderTopUp();
       } catch (e) {
         document.getElementById('inviteMeta').textContent = 'Could not load students.';
         document.getElementById('studentRows').innerHTML = '<tr><td colspan="6">—</td></tr>';
@@ -723,6 +743,44 @@
         }
         await refreshInvites();
       } catch (ex) { t.disabled = false; fail('That change could not be saved.', ex); }
+    });
+
+    /* ---------- top-up banner: published AIGP mocks that live AIGP students lack ---------- */
+    const topUpNow = () => A.topUpCandidates({ invites, codes, exams, family: A.AIGP_FAMILY, now: new Date() });
+    const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+    function renderTopUp() {
+      const cands = topUpNow();
+      const banner = document.getElementById('topUpBanner');
+      banner.hidden = !cands.length;
+      if (!cands.length) return;
+      const total = cands.filter(c => !c.blocked).reduce((n, c) => n + c.students.length, 0);
+      document.getElementById('topUpLines').innerHTML = cands.map(c => c.blocked
+        ? '<li><strong>' + P.esc(c.title) + '</strong> — skipped: its code is paused (' + plural(c.students.length, 'student') + ' would get it).</li>'
+        : '<li><strong>' + P.esc(c.title) + '</strong> was published. ' + plural(c.students.length, 'student') + ' with live AIGP access ' + (c.students.length === 1 ? "doesn't" : "don't") + ' have it.</li>').join('');
+      document.getElementById('topUpNames').innerHTML = cands.filter(c => !c.blocked).map(c =>
+        '<p><strong>' + P.esc(c.title) + '</strong></p><ul>' + c.students.map(st =>
+          '<li>' + P.esc(st.email) + ' — ' + (st.access_expires_at ? 'until ' + P.esc(A.fmtDate(st.access_expires_at)) : 'no limit') + '</li>').join('') + '</ul>').join('');
+      const btn = document.getElementById('topUpBtn');
+      btn.textContent = 'Top up ' + plural(total, 'grant');
+      btn.disabled = total === 0;
+    }
+    document.getElementById('topUpReview').addEventListener('click', () => {
+      const names = document.getElementById('topUpNames'), b = document.getElementById('topUpReview');
+      names.hidden = !names.hidden;
+      b.setAttribute('aria-expanded', String(!names.hidden));
+      b.textContent = names.hidden ? 'Review names' : 'Hide names';
+    });
+    document.getElementById('topUpBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('topUpBtn');
+      const rows = [];
+      topUpNow().filter(c => !c.blocked).forEach(c => c.students.forEach(st => rows.push({ email: st.email, exam_id: c.exam_id, access_expires_at: st.access_expires_at })));
+      if (!rows.length) return;
+      const people = new Set(rows.map(r => r.email)).size;
+      if (!window.confirm('Give ' + plural(rows.length, 'new mock grant') + ' to ' + plural(people, 'student') + ', each ending on their current end date? No emails are sent.')) return;
+      btn.disabled = true;
+      try { await writeGrants(rows, { sendEmail: false, label: 'Top-up done' }); }
+      catch (e) { fail('Top-up failed.', e); }
+      finally { btn.disabled = false; renderTopUp(); }
     });
 
     document.getElementById('emailAllBtn').addEventListener('click', async () => {
