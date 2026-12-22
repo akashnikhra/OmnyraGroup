@@ -7,7 +7,7 @@
   <script>(function(){try{var t=JSON.parse(localStorage.getItem('omnyra.exam.theme'));if(t!=='light'&&t!=='dark')t='light';document.documentElement.setAttribute('data-theme',t);}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Student Sign In — OMNyra Exam Portal</title>
-  <meta name="description" content="Invite-only student sign-in for OMNyra GRC mock exams. Admin adds your email with an exam code, you verify your inbox and set a password.">
+  <meta name="description" content="Invite-only student sign-in for OMNyra mock exams. Sign in with your email and password; first time, use the link in your invite email.">
   <link rel="icon" type="image/png" href="../img/icon-only-transparent.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -43,82 +43,103 @@
   <main id="main">
     <div class="wrap">
       <section class="hero" aria-label="Student sign in">
-        <span class="eyebrow"><span class="dot" aria-hidden="true"></span> Student Console · Invite-only sign in</span>
-        <h1>Your exams, <span class="gradient-text">on any device.</span></h1>
-        <p class="hero-sub">Your admin adds your email with an exam code → you verify your inbox → set a password → sign in. Only assigned exams appear.</p>
+        <span class="eyebrow"><span class="dot" aria-hidden="true"></span> Student Console · Invite-only</span>
+        <h1>Sign in to your <span class="gradient-text">OMNyra exams.</span></h1>
+        <p class="hero-sub">Use the email OMNyra invited and your password. First time? Your invite email has a link to set your password.</p>
         <div class="accent-bar" aria-hidden="true"></div>
       </section>
 
       <section class="section" aria-label="Sign in form">
-        <div class="card" id="loginCard">
-          <div class="section-head"><h2 id="tabTitle">Set your password (first time)</h2><p id="modeNote">Checking backend…</p></div>
-          <div class="btn-row" role="tablist" aria-label="Sign-in mode">
-            <button class="btn btn-outline" id="tabSetup" role="tab" aria-selected="true">First time: set password</button>
-            <button class="btn btn-ghost" id="tabLogin" role="tab" aria-selected="false">Returning: log in</button>
-          </div>
-
-          <!-- FIRST TIME: email + exam code + new password. Inbox proof = confirmation email click. -->
-          <form id="setupForm" novalidate style="margin-top:16px;">
-            <div class="grid" style="grid-template-columns:1fr 1fr;gap:14px;">
-              <label class="field">Registered email
-                <input type="email" id="setupEmail" autocomplete="email" placeholder="you@example.com" required>
-              </label>
-              <label class="field">Exam code (from your invite email)
-                <input type="text" id="setupCode" autocomplete="off" placeholder="e.g. GRC-AUG-01" required style="text-transform:uppercase;">
-              </label>
-            </div>
-            <div class="grid" style="grid-template-columns:1fr 1fr;gap:14px;">
-              <label class="field">New password (min 8 chars)
-                <input type="password" id="setupPass" autocomplete="new-password" placeholder="••••••••" required minlength="8">
-              </label>
-              <label class="field">Confirm password
-                <input type="password" id="setupPass2" autocomplete="new-password" placeholder="••••••••" required minlength="8">
-              </label>
-            </div>
-            <p class="error-text" id="setupError" role="alert" aria-live="polite"></p>
-            <p class="help" id="setupSent" role="status" aria-live="polite"></p>
-            <div class="btn-row">
-              <button class="btn btn-primary" type="submit" id="setupBtn">Verify &amp; send confirmation email</button>
-            </div>
-            <p class="help">We check your email + exam code against the admin invite list, then email a confirmation link from <strong>omnyra.training@gmail.com</strong>. Clicking it proves you own the inbox — then use the Log in tab.</p>
-          </form>
-
-          <!-- RETURNING: email + password -->
-          <form id="loginForm" novalidate style="margin-top:16px;" hidden>
+        <div class="card" id="loginCard" style="max-width:620px;">
+          <!-- SIGN IN (default): email + password -->
+          <form id="loginForm" novalidate>
+            <div class="section-head"><h2>Sign in</h2></div>
             <label class="field">Email
               <input type="email" id="loginEmail" autocomplete="email" placeholder="you@example.com" required>
             </label>
             <label class="field" style="margin-top:12px;">Password
-              <input type="password" id="loginPass" autocomplete="current-password" placeholder="••••••••" required>
+              <span class="pass-wrap">
+                <input type="password" id="loginPass" autocomplete="current-password" required>
+                <button class="pass-toggle" type="button" data-toggle-pass="loginPass" aria-label="Show password"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+              </span>
             </label>
-            <p class="error-text" id="loginError" role="alert" aria-live="polite"></p>
-            <div class="btn-row">
-              <button class="btn btn-primary" type="submit" id="loginBtn">Log in</button>
-            </div>
-            <div class="btn-row">
+            <div class="btn-row" style="align-items:center;justify-content:space-between;">
+              <button class="btn btn-primary" type="submit" id="loginBtn">Sign in</button>
               <button class="btn btn-ghost" type="button" id="forgotBtn">Forgot password?</button>
             </div>
-            <div class="btn-row" id="resendRow" hidden>
-              <button class="btn btn-outline" type="button" id="resendBtn">Resend confirmation email</button>
+            <div class="btn-row">
+              <button class="btn btn-outline" type="button" id="setPassLinkBtn" hidden>Email me a set-password link</button>
+              <button class="btn btn-outline" type="button" id="resendBtn" hidden>Resend confirmation email</button>
             </div>
-            <p class="help" id="forgotSent" role="status" aria-live="polite"></p>
-            <p class="help" id="resendSent" role="status" aria-live="polite"></p>
+          </form>
+
+          <div id="firstTimeBox" class="format-guide" style="margin-top:20px;padding:16px 18px;">
+            <h3 style="margin:0 0 6px;font-size:1rem;">First time here?</h3>
+            <p class="help" style="font-size:.88rem;margin:0;">Open the invite email from <strong>omnyra.training@gmail.com</strong> and click <strong>Accept invitation</strong> to set your password. Can't find it? Check spam, or press <em>Forgot password?</em> above with your email.</p>
+            <p style="margin:10px 0 0;"><a href="#" id="showSetupLink">No invite email? Set up with your exam code</a></p>
+          </div>
+
+          <!-- FALLBACK: email + exam code + new password. Inbox proof = confirmation email click. -->
+          <form id="setupForm" novalidate hidden>
+            <div class="section-head"><h2>Set up with your exam code</h2><p><a href="#" id="backToSignIn">← Back to sign in</a></p></div>
+            <div class="grid" style="grid-template-columns:1fr 1fr;gap:14px;">
+              <label class="field">Invited email
+                <input type="email" id="setupEmail" autocomplete="email" placeholder="you@example.com" required>
+              </label>
+              <label class="field">Exam code
+                <input type="text" id="setupCode" autocomplete="off" placeholder="e.g. AIGP-M1" required style="text-transform:uppercase;">
+              </label>
+            </div>
+            <div class="grid" style="grid-template-columns:1fr 1fr;gap:14px;margin-top:12px;">
+              <label class="field">New password (min 8 characters)
+                <span class="pass-wrap">
+                  <input type="password" id="setupPass" autocomplete="new-password" required minlength="8">
+                  <button class="pass-toggle" type="button" data-toggle-pass="setupPass" aria-label="Show password"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+                </span>
+              </label>
+              <label class="field">Confirm password
+                <span class="pass-wrap">
+                  <input type="password" id="setupPass2" autocomplete="new-password" required minlength="8">
+                  <button class="pass-toggle" type="button" data-toggle-pass="setupPass2" aria-label="Show password"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+                </span>
+              </label>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-primary" type="submit" id="setupBtn">Verify &amp; send confirmation email</button>
+            </div>
+            <p class="help">We check your email and exam code against the invite list, then email a confirmation link from <strong>omnyra.training@gmail.com</strong>. Click it, then sign in.</p>
           </form>
         </div>
       </section>
+
       <section class="section" aria-label="Invitation" id="inviteSection" hidden>
-        <div class="card">
-          <div class="section-head"><h2>You're invited</h2><p id="inviteInfo">Verifying your invite…</p></div>
+        <div class="card" style="max-width:620px;">
+          <div class="section-head"><h2 id="inviteTitle">You're invited</h2></div>
+          <p class="help" id="inviteInfo" style="font-size:.9rem;">Verifying your invite…</p>
           <div id="invitePassWrap" hidden>
-            <label class="field">Set your password (min 8 chars)
-              <input type="password" id="invitePass" autocomplete="new-password" placeholder="••••••••" minlength="8">
+            <label class="field">Set your password (min 8 characters)
+              <span class="pass-wrap">
+                <input type="password" id="invitePass" autocomplete="new-password" minlength="8">
+                <button class="pass-toggle" type="button" data-toggle-pass="invitePass" aria-label="Show password"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+              </span>
             </label>
             <label class="field" style="margin-top:12px;">Confirm password
-              <input type="password" id="invitePass2" autocomplete="new-password" placeholder="••••••••" minlength="8">
+              <span class="pass-wrap">
+                <input type="password" id="invitePass2" autocomplete="new-password" minlength="8">
+                <button class="pass-toggle" type="button" data-toggle-pass="invitePass2" aria-label="Show password"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+              </span>
             </label>
-            <p class="error-text" id="inviteError" role="alert" aria-live="polite"></p>
             <div class="btn-row">
               <button class="btn btn-primary" id="inviteSetBtn">Set password &amp; enter</button>
+            </div>
+          </div>
+          <div id="expiredWrap" hidden>
+            <label class="field">Your invited email
+              <input type="email" id="expiredEmail" autocomplete="email" placeholder="you@example.com">
+            </label>
+            <div class="btn-row">
+              <button class="btn btn-primary" type="button" id="expiredSendBtn">Email me a set-password link</button>
+              <a class="btn btn-ghost" href="login.html">Back to sign in</a>
             </div>
           </div>
         </div>
@@ -144,16 +165,113 @@
   <script type="module">
     import "../assets/remote.js";
     const P = window.OmnyraPortal;
+    const A = window.OmnyraAccess;
     P.initTheme(); P.initNav();
     const R = window.OmnyraRemote;
-    const note = document.getElementById('modeNote');
+    const $ = (id) => document.getElementById(id);
+    const SENDER = "omnyra.training@gmail.com";
+    const base = window.location.href.split('?')[0].split('#')[0];
+
+    // ---------- shared helpers ----------
+    // Every message is a pop-up; the field at fault gets a red outline.
+    function fieldError(el, title, detail) {
+      if (el) { el.classList.add('field-invalid'); el.focus(); }
+      P.notify({ type: 'error', title, detail });
+    }
+    document.querySelectorAll('input').forEach(el =>
+      el.addEventListener('input', () => el.classList.remove('field-invalid')));
+
+    // Show/hide eye on every password field.
+    document.querySelectorAll('[data-toggle-pass]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const input = $(btn.getAttribute('data-toggle-pass'));
+        if (!input) return;
+        const show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+        btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+      });
+    });
+
+    function cooldown(btn, label, secs) {
+      let s = secs;
+      btn.disabled = true;
+      btn.textContent = label + " (" + s + "s)";
+      const t = setInterval(() => {
+        s -= 1;
+        if (s <= 0) { clearInterval(t); btn.disabled = false; btn.textContent = label; }
+        else btn.textContent = label + " (" + s + "s)";
+      }, 1000);
+    }
+
+    // One set-password email for Forgot password, the hint after a failed
+    // sign-in, and the expired-invite card (Supabase's reset flow, unchanged).
+    async function sendSetPasswordLink(email, btn, emailEl) {
+      if (!A.isEmail(email)) {
+        fieldError(emailEl, "Enter your email first", "Type the email OMNyra invited, then try again.");
+        return;
+      }
+      const label = btn.textContent;
+      btn.disabled = true;
+      try {
+        const { error } = await R.sb.auth.resetPasswordForEmail(String(email).trim(), { redirectTo: base + "?recovery=1" });
+        if (error) throw error;
+        P.notify({ type: 'success', title: "Set-password link sent from " + SENDER,
+          detail: "Open it, choose a password, and you're in. Check spam if it isn't there in a minute." });
+        cooldown(btn, label, 60);
+      } catch (ex) {
+        P.notify({ type: 'error', title: "Couldn't send the link", detail: P.friendlyError(ex) });
+        btn.disabled = false;
+      }
+    }
+
+    // ---------- views ----------
+    function hideHints() { $('setPassLinkBtn').hidden = true; $('resendBtn').hidden = true; }
+    function showSignIn() {
+      const e = $('setupEmail').value.trim();
+      if (e && !$('loginEmail').value.trim()) $('loginEmail').value = e;
+      $('setupForm').hidden = true;
+      $('loginForm').hidden = false;
+      $('firstTimeBox').hidden = false;
+    }
+    function showSetup() {
+      hideHints();
+      const e = $('loginEmail').value.trim();
+      if (e) $('setupEmail').value = e;
+      $('loginForm').hidden = true;
+      $('firstTimeBox').hidden = true;
+      $('setupForm').hidden = false;
+      ($('setupEmail').value ? ($('setupCode').value ? $('setupPass') : $('setupCode')) : $('setupEmail')).focus();
+    }
+    $('showSetupLink').addEventListener('click', (e) => { e.preventDefault(); showSetup(); });
+    $('backToSignIn').addEventListener('click', (e) => { e.preventDefault(); showSignIn(); });
+
+    function hideLoginShowInvite() {
+      $('loginCard').closest('section').hidden = true;
+      $('inviteSection').hidden = false;
+    }
+    function showInviteExpired() {
+      hideLoginShowInvite();
+      $('inviteTitle').textContent = "This invite link has expired";
+      $('inviteInfo').textContent = "Invite links work once and expire. Enter your email and we'll send a fresh set-password link.";
+      $('expiredWrap').hidden = false;
+      P.notify({ type: 'warning', title: "Invite link expired or already used",
+        detail: "Enter your email below to get a fresh set-password link." });
+    }
+
+    // set-password link buttons (wired before any early stop below) --
+    document.getElementById('forgotBtn').addEventListener('click', () =>
+      sendSetPasswordLink($('loginEmail').value, $('forgotBtn'), $('loginEmail')));
+    document.getElementById('setPassLinkBtn').addEventListener('click', () =>
+      sendSetPasswordLink($('loginEmail').value, $('setPassLinkBtn'), $('loginEmail')));
+    document.getElementById('expiredSendBtn').addEventListener('click', () =>
+      sendSetPasswordLink($('expiredEmail').value, $('expiredSendBtn'), $('expiredEmail')));
 
     await R.ready;
 
     // Invite-link mode (?invited=1&examCode=…) from the admin "Email" button.
-    // NOTE: the exam code rides as `examCode` (not `code`) so Supabase's own
-    // ?code= PKCE param can never clobber it, and handleCallback only strips
-    // Supabase's param.
+    // The exam code rides as `examCode` (not `code`) so Supabase's own ?code=
+    // PKCE param can never clobber it.
     const qp0 = new URLSearchParams(window.location.search);
     const inviteMode = qp0.get('invited') === '1';
     const recoveryMode = qp0.get('recovery') === '1';
@@ -170,9 +288,12 @@
       const errCode = qp.get('error') || hp.get('error');
       if (errCode) {
         const desc = ((qp.get('error_description') || hp.get('error_description') || '').replace(/\+/g, ' '));
-        document.getElementById('setupError').textContent = /expired|invalid/i.test(desc + ' ' + errCode)
-          ? 'That confirmation link expired or was already used. Re-submit the form below to get a fresh one.'
-          : ('Sign-up failed: ' + (desc || errCode));
+        if (/expired|invalid/i.test(desc + ' ' + errCode)) {
+          P.notify({ type: 'error', title: "That email link expired or was already used",
+            detail: "Enter your email and press Forgot password? to get a fresh set-password link." });
+        } else {
+          P.notify({ type: 'error', title: "Sign-up link failed", detail: desc || errCode });
+        }
         const url = new URL(window.location.href);
         url.search = ''; url.hash = '';
         window.history.replaceState({}, '', url.toString());
@@ -180,12 +301,12 @@
     } catch (e) {}
 
     if (R.mode() !== "remote") {
-      note.textContent = "Backend not configured — invite login needs Supabase. (Admin: set assets/config.js.)";
       ["setupEmail","setupCode","setupPass","setupPass2","loginEmail","loginPass"].forEach(id => {
-        const el = document.getElementById(id); if (el) el.disabled = true;
+        const el = $(id); if (el) el.disabled = true;
       });
-      ["setupBtn","loginBtn","forgotBtn","resendBtn"].forEach(id => { const el = document.getElementById(id); if (el) el.disabled = true; });
-      document.getElementById('setupSent').textContent = "Tip: continue to the exam catalog without signing in — use the name/email identity there (local practice mode).";
+      ["setupBtn","loginBtn","forgotBtn","resendBtn","setPassLinkBtn"].forEach(id => { const el = $(id); if (el) el.disabled = true; });
+      P.notify({ type: 'warning', title: "Sign-in isn't connected here",
+        detail: "Invite sign-in needs the backend (admin: set assets/config.js). You can still practise locally: Continue to exams." });
       const a = document.createElement("a");
       a.className = "btn btn-outline"; a.href = "index.html"; a.textContent = "Continue to exams";
       document.querySelector("#loginCard .btn-row").appendChild(a);
@@ -207,53 +328,23 @@
       } catch (e) { if (e.message === 'invite') throw e; }
       if (inviteMode && !await R.getSession()) {
         // Link opened but no session (expired/used link, or already confirmed
-        // on another device): say so plainly instead of a blank form.
+        // on another device): offer a fresh set-password link right here.
         showInviteExpired();
         throw new Error('invite-expired');
       }
-      // Fresh confirmation? Tell them to log in now (inbox proven).
+      // Fresh confirmation? Tell them to sign in now (inbox proven).
       try {
         const qp = new URLSearchParams(window.location.search);
-        if (qp.get('confirmed') === '1' || window.location.hash.includes('access_token')) showLogin();
+        if (qp.get('confirmed') === '1' || window.location.hash.includes('access_token')) {
+          P.notify({ type: 'success', title: "Email confirmed", detail: "Now sign in with your email and the password you chose." });
+        }
       } catch (e) {}
-      note.textContent = "Backend connected — invited students only. Your admin must add your email with an exam code first.";
     }
 
-    function hideResend() {
-      document.getElementById('resendRow').hidden = true;
-      document.getElementById('resendSent').textContent = "";
-    }
-    function showSetup() {
-      hideResend();
-      document.getElementById('setupForm').hidden = false;
-      document.getElementById('loginForm').hidden = true;
-      document.getElementById('tabTitle').textContent = "Set your password (first time)";
-      document.getElementById('tabSetup').setAttribute('aria-selected', 'true');
-      document.getElementById('tabLogin').setAttribute('aria-selected', 'false');
-    }
-    function showLogin() {
-      hideResend();
-      document.getElementById('setupForm').hidden = true;
-      document.getElementById('loginForm').hidden = false;
-      document.getElementById('tabTitle').textContent = "Log in";
-      document.getElementById('tabSetup').setAttribute('aria-selected', 'false');
-      document.getElementById('tabLogin').setAttribute('aria-selected', 'true');
-    }
-    document.getElementById('tabSetup').addEventListener('click', showSetup);
-    document.getElementById('tabLogin').addEventListener('click', showLogin);
-
-    function hideLoginShowInvite() {
-      document.getElementById('loginCard').closest('section').hidden = true;
-      document.getElementById('inviteSection').hidden = false;
-    }
-    function showInviteExpired() {
-      hideLoginShowInvite();
-      document.getElementById('inviteInfo').textContent =
-        "This invite link is expired or already used. Ask your admin to resend it from Admin → Access → Email, then open the fresh link.";
-    }
     async function showInviteCard(session) {
       hideLoginShowInvite();
-      const info = document.getElementById('inviteInfo');
+      $('expiredWrap').hidden = true;
+      const info = $('inviteInfo');
       const email = (session.user && session.user.email) || "";
       let examName = inviteCode || "your exam";
       try {
@@ -265,16 +356,16 @@
           examName = (ex ? ex.title : hit.exam_id) + (inviteCode ? " (code " + inviteCode + ")" : "");
         }
       } catch (e) {}
-      info.textContent = "Signed in as " + email + " for " + examName + ". Set a password to finish — then only your assigned exams appear.";
-      document.getElementById('invitePassWrap').hidden = false;
-      document.getElementById('inviteSetBtn').onclick = async () => {
-        const err = document.getElementById('inviteError');
-        err.textContent = "";
-        const p1 = document.getElementById('invitePass').value;
-        const p2 = document.getElementById('invitePass2').value;
-        if (p1.length < 8) { err.textContent = "Password must be at least 8 characters."; return; }
-        if (p1 !== p2) { err.textContent = "Passwords do not match."; return; }
-        const btn = document.getElementById('inviteSetBtn');
+      $('inviteTitle').textContent = recoveryMode && !inviteMode ? "Choose a new password" : "You're invited";
+      info.textContent = "Signed in as " + email + " for " + examName + ". Set a password to finish. Then only your assigned exams appear.";
+      $('invitePassWrap').hidden = false;
+      $('invitePass').focus();
+      $('inviteSetBtn').onclick = async () => {
+        const p1 = $('invitePass').value;
+        const p2 = $('invitePass2').value;
+        if (p1.length < 8) { fieldError($('invitePass'), "Password too short", "Use at least 8 characters."); return; }
+        if (p1 !== p2) { fieldError($('invitePass2'), "Passwords do not match", "Type the same password in both boxes."); return; }
+        const btn = $('inviteSetBtn');
         btn.disabled = true;
         try {
           const { error } = await R.sb.auth.updateUser({ password: p1 });
@@ -283,64 +374,38 @@
           P.saveStudent({ name: email.split("@")[0], email, savedAt: P.nowIso() });
           window.location.replace("index.html");
         } catch (ex) {
-          err.textContent = P.friendlyError(ex);
+          P.notify({ type: 'error', title: "Couldn't set your password", detail: P.friendlyError(ex) });
           btn.disabled = false;
         }
       };
     }
 
     // Self-serve confirmation resend (the "Email not confirmed" dead end).
-    // 60s cooldown mirrors the admin magic-link throttle.
-    let resendCooldown = null;
     document.getElementById('resendBtn').addEventListener('click', async () => {
-      const btn = document.getElementById('resendBtn');
-      const sent = document.getElementById('resendSent');
-      const err = document.getElementById('loginError');
-      err.textContent = ""; sent.textContent = "";
-      const email = document.getElementById('loginEmail').value.trim();
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { err.textContent = "Enter your account email first, then Resend confirmation email."; return; }
+      const btn = $('resendBtn');
+      const email = $('loginEmail').value.trim();
       btn.disabled = true;
+      if (!A.isEmail(email)) {
+        btn.disabled = false;
+        fieldError($('loginEmail'), "Enter your email first", "Type your account email, then Resend confirmation email.");
+        return;
+      }
       try {
-        const base = window.location.href.split('?')[0];
         await R.resendConfirmation(email, base + "?confirmed=1");
-        sent.textContent = "Confirmation email resent from omnyra.training@gmail.com — click the link, then log in.";
-        let s = 60;
-        btn.textContent = "Resend available in " + s + "s";
-        clearInterval(resendCooldown);
-        resendCooldown = setInterval(() => {
-          s -= 1;
-          if (s <= 0) { clearInterval(resendCooldown); btn.disabled = false; btn.textContent = "Resend confirmation email"; }
-          else btn.textContent = "Resend available in " + s + "s";
-        }, 1000);
+        P.notify({ type: 'success', title: "Confirmation email resent from " + SENDER, detail: "Click the link in it, then sign in." });
+        cooldown(btn, "Resend confirmation email", 60);
       } catch (ex) {
         const msg = (ex && ex.message) || "";
         if (/already confirmed|already registered/i.test(msg)) {
-          err.textContent = "";
-          sent.textContent = "This email is already confirmed — just enter your password and log in.";
-        } else err.textContent = P.friendlyError(ex);
+          P.notify({ type: 'info', title: "This email is already confirmed", detail: "Just enter your password and sign in." });
+          btn.hidden = true;
+        } else P.notify({ type: 'error', title: "Couldn't resend", detail: P.friendlyError(ex) });
         btn.disabled = false;
       }
     });
-    // Password recovery: confirmed accounts with no password (e.g. an invite
-    // click that confirmed the email but failed to land) set one via email.
-    document.getElementById('forgotBtn').addEventListener('click', async () => {
-      const err = document.getElementById('loginError');
-      const sent = document.getElementById('forgotSent');
-      err.textContent = ""; sent.textContent = "";
-      const email = document.getElementById('loginEmail').value.trim();
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { err.textContent = "Enter your account email first, then Forgot password."; return; }
-      try {
-        const base = window.location.href.split('?')[0];
-        const { error } = await R.sb.auth.resetPasswordForEmail(email, {
-          redirectTo: base + "?recovery=1"
-        });
-        if (error) throw error;
-        sent.textContent = "Reset link sent from omnyra.training@gmail.com — click it, set a password, and log in.";
-      } catch (ex) { err.textContent = P.friendlyError(ex); }
-    });
 
-    // Recovery links land back here with a session: intercept before the
-    // normal catalog redirect and show the set-password card instead.
+    // Password recovery links land back here with a session: show the
+    // set-password card instead of the normal catalog redirect.
     if (R.sb) {
       R.sb.auth.onAuthStateChange(async (event, session) => {
         if (event === 'PASSWORD_RECOVERY' && session) {
@@ -349,55 +414,69 @@
       });
     }
 
+    // ---------- fallback: set up with exam code ----------
     document.getElementById('setupForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const err = document.getElementById('setupError'), sent = document.getElementById('setupSent');
-      err.textContent = ""; sent.textContent = "";
-      const email = document.getElementById('setupEmail').value.trim();
-      const code = document.getElementById('setupCode').value.trim();
-      const p1 = document.getElementById('setupPass').value, p2 = document.getElementById('setupPass2').value;
-      const btn = document.getElementById('setupBtn');
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { err.textContent = "Please enter the registered email your admin invited."; return; }
-      if (!code) { err.textContent = "Exam code is required — copy it from your invite email."; return; }
-      if (p1.length < 8) { err.textContent = "Password must be at least 8 characters."; return; }
-      if (p1 !== p2) { err.textContent = "Passwords do not match."; return; }
+      const email = $('setupEmail').value.trim();
+      const code = $('setupCode').value.trim();
+      const p1 = $('setupPass').value, p2 = $('setupPass2').value;
+      const btn = $('setupBtn');
+      if (!A.isEmail(email)) { fieldError($('setupEmail'), "Check your email", "Enter the email OMNyra invited."); return; }
+      if (!code) { fieldError($('setupCode'), "Exam code needed", "Copy it from your invite email, for example AIGP-M1."); return; }
+      if (p1.length < 8) { fieldError($('setupPass'), "Password too short", "Use at least 8 characters."); return; }
+      if (p1 !== p2) { fieldError($('setupPass2'), "Passwords do not match", "Type the same password in both boxes."); return; }
       btn.disabled = true;
       try {
-        await R.signUpWithPassword(email, code, p1, window.location.href.split('?')[0] + "?confirmed=1");
-        sent.textContent = "Invite verified. Confirmation email sent from omnyra.training@gmail.com — click the link to prove inbox ownership, then log in.";
-        P.toast("Confirmation email sent.");
-        showLogin();
+        await R.signUpWithPassword(email, code, p1, base + "?confirmed=1");
+        P.notify({ type: 'success', title: "Check your inbox",
+          detail: "Click the confirmation link from " + SENDER + ", then sign in here with your email and new password." });
+        $('loginEmail').value = email;
+        showSignIn();
       } catch (ex) {
         const msg = (ex && ex.message) || "";
         if (/User already registered/i.test(msg) || /already exists/i.test(msg)) {
-          err.textContent = "This email already has an account — use the Log in tab, or Forgot password if you never set one. Never confirmed it? Log in once to reveal Resend confirmation email.";
-          showLogin();
-          document.getElementById('resendRow').hidden = false;
-        } else err.textContent = P.friendlyError(ex);
+          $('loginEmail').value = email;
+          showSignIn();
+          $('setPassLinkBtn').hidden = false;
+          P.notify({ type: 'info', title: "You already have an account",
+            detail: "Sign in with your password. Never set one, or forgot it? Press Email me a set-password link." });
+        } else P.notify({ type: 'error', title: "Couldn't set up your account", detail: P.friendlyError(ex) });
       } finally { btn.disabled = false; }
     });
 
+    // ---------- sign in ----------
     document.getElementById('loginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const err = document.getElementById('loginError');
-      err.textContent = "";
-      hideResend();
-      const email = document.getElementById('loginEmail').value.trim();
-      const pass = document.getElementById('loginPass').value;
-      const btn = document.getElementById('loginBtn');
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { err.textContent = "Please enter a valid email."; return; }
-      if (!pass) { err.textContent = "Please enter your password."; return; }
+      const btn = $('loginBtn');
       btn.disabled = true;
+      hideHints();
+      const email = $('loginEmail').value.trim();
+      const pass = $('loginPass').value;
+      if (!A.isEmail(email)) { btn.disabled = false; fieldError($('loginEmail'), "Check your email", "Enter the email OMNyra invited."); return; }
+      if (!pass) { btn.disabled = false; fieldError($('loginPass'), "Enter your password", "First time? Use the link in your invite email to set one."); return; }
       try {
         await R.signInWithPassword(email, pass);
       } catch (ex) {
         const msg = (ex && ex.message) || "";
         if (/Email not confirmed/i.test(msg)) {
-          err.textContent = "Email not confirmed yet — click the link in your inbox first, then log in. Lost it?";
-          document.getElementById('resendRow').hidden = false;
-        }
-        else if (/Invalid login credentials/i.test(msg)) err.textContent = "Wrong email or password.";
-        else err.textContent = P.friendlyError(ex);
+          $('resendBtn').hidden = false;
+          P.notify({ type: 'error', title: "Email not confirmed yet",
+            detail: "Click the confirmation link from " + SENDER + " first. Lost it? Press Resend confirmation email." });
+        } else if (/Invalid login credentials/i.test(msg)) {
+          // Explain why, using the existing pre-auth access check.
+          let ok = null;
+          try { ok = await R.checkInvite(email); } catch (err) { ok = null; }
+          if (ok === false) {
+            P.notify({ type: 'error', title: "This email has no exam access. Ask OMNyra to add you.",
+              detail: "Check the spelling, or use the exact email your invite was sent to." });
+          } else if (ok === true) {
+            $('setPassLinkBtn').hidden = false;
+            fieldError($('loginPass'), "Wrong password, or you haven't set one yet.",
+              "Try again, or press Email me a set-password link.");
+          } else {
+            P.notify({ type: 'error', title: "Wrong email or password.", detail: "Try again, or press Forgot password?." });
+          }
+        } else P.notify({ type: 'error', title: "Couldn't sign in", detail: P.friendlyError(ex) });
         btn.disabled = false;
         return;
       }
@@ -411,9 +490,9 @@
           let ended = null;
           try { ended = await R.myExpiredAccess(); } catch (e) {}
           await R.signOut();
-          err.textContent = ended
-            ? "Your access ended on " + window.OmnyraAccess.fmtDate(ended) + ". Contact OMNyra to renew."
-            : "No active exam access for this email (revoked or expired). Contact your admin.";
+          P.notify({ type: 'error',
+            title: ended ? "Your access ended on " + A.fmtDate(ended) : "No active exam access",
+            detail: ended ? "Contact OMNyra to renew." : "Your access was revoked or has expired. Contact OMNyra." });
           btn.disabled = false;
           return;
         }
