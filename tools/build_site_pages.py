@@ -156,18 +156,22 @@ PROGRAMS = [
 # Every entry needs a "family" (badge colours, one per certifying body: BADGE_FAMILIES) and its
 # own "icon" (BADGE_ICONS). Badges are our own artwork: never use a certifier's official logo.
 # Copy rule: never name a payment method on these pages; payment is handled by the team in chat.
+# Mock counts: "mocks" is the build-time fallback. On the page, assets/mock-counts.js replaces it with the
+# number of published exams in the Exam Portal whose id starts with "id_prefix" (default: slug + "-",
+# e.g. aigp-mock-01). Write counts in copy as "{mocks}" so the number is never typed twice.
+# After publishing or archiving a mock, run tools/check_mock_counts.py to update "mocks" before a rebuild.
 MOCK_EXAMS = [
     {
         "slug": "aigp", "code": "AIGP", "full_name": "AI Governance Professional", "status": "live",
         "family": "aigp", "icon": "spark",
-        "mocks": 8, "questions": 100, "minutes": 165, "pass_percent": 70,
+        "mocks": 9, "questions": 100, "minutes": 165, "pass_percent": 70,
         # Plans: longest first; the first one is shown as "Best value".
         "plans": [{"months": 6, "inr": 1000, "usd": 12}, {"months": 2, "inr": 500, "usd": 6}],
         "disclaimer": "OMNyra mock exams are independent practice material and are not affiliated with or endorsed "
                       "by the IAPP. AIGP is a trademark of the IAPP.",
         "desc": "Full-length AIGP practice exams in the real exam pattern, with an explanation for every answer.",
         "includes": [
-            "8 full-length AIGP mock exams in the exam portal",
+            "{mocks} full-length AIGP mock exams in the exam portal",
             "Real exam pattern: scenario questions, a 165-minute timer and flag-for-review",
             "Score by domain, so you know exactly what to revise",
             "An explanation for every answer",
@@ -214,6 +218,38 @@ MOCK_EXAMS = [
 
 def live_exams():
     return [m for m in MOCK_EXAMS if m["status"] == "live"]
+
+
+def id_prefix(m):
+    """Exam Portal ids that count as this certification's mocks (e.g. "aigp-")."""
+    return m.get("id_prefix", m["slug"] + "-")
+
+
+def live_count(m, one, many):
+    """A count the page updates from the portal. one / many are templates; {n} is the number."""
+    n = m["mocks"]
+    text = one if n == 1 else many.replace("{n}", str(n))
+    return '<span data-mock-prefix="%s" data-one="%s" data-many="%s">%s</span>' % (
+        e(id_prefix(m)), e(one), e(many), e(text))
+
+
+def count_copy(m, item):
+    """Turn an "includes" line with {mocks} into a live count; other lines are plain text."""
+    if "{mocks}" not in item:
+        return e(item)
+    many = item.replace("{mocks}", "{n}")
+    one = item.replace("{mocks}", "1").replace("mock exams", "mock exam")
+    return live_count(m, one, many)
+
+
+# Loaded only on the mock exam pages: the portal's public config, then the counter.
+MOCK_COUNT_SCRIPTS = ('<script src="/Exam%20Portal/assets/config.js" defer></script>'
+                      '<script src="/assets/mock-counts.js" defer></script>')
+
+
+def with_count_scripts(html):
+    assert html.count("</body>") == 1
+    return html.replace("</body>", MOCK_COUNT_SCRIPTS + "\n</body>")
 
 
 # Badge colours per certifying body (our own palette, no certifier marks or logos).
@@ -715,9 +751,9 @@ def exam_tile(m):
                 '<a class="btn btn-ghost" href="%s" target="_blank" rel="noopener noreferrer" '
                 'aria-label="Request %s on WhatsApp">Request now</a></div>' % (badge, name, e(request_wa(m)), name))
     return ('<a class="exam-tile reveal" href="/mock-exams/%s/">%s<h3>%s</h3>'
-            '<p class="meta">%d mocks · %d questions · %d min</p>'
+            '<p class="meta">%s · %d questions · %d min</p>'
             '<p class="price">From %s <span>/ $%d</span></p><span class="go">View details</span></a>' % (
-                m["slug"], badge, name, m["mocks"], m["questions"], m["minutes"],
+                m["slug"], badge, name, live_count(m, "1 mock", "{n} mocks"), m["questions"], m["minutes"],
                 fmt_inr(cheapest(m)["inr"]), cheapest(m)["usd"]))
 
 
@@ -740,7 +776,8 @@ def mock_exams_hub():
 """.format(nav=nav("/mock-exams/"), crumbs=crumbs_html(crumbs), tiles=tiles)
     return head("Certification Mock Exams | OMNyra Group",
                 "Full-length certification mock exams with timed tests, domain scores and an explanation for every "
-                "answer. AIGP mock exams available now.", path, [item_list, breadcrumb(crumbs)]) + body + footer()
+                "answer. AIGP mock exams available now.", path, [item_list, breadcrumb(crumbs)]) + body + \
+        with_count_scripts(footer())
 
 
 ACCESS_STEPS = [
@@ -769,10 +806,10 @@ def mock_exam_page(m):
                   "mainEntity": [{"@type": "Question", "name": q,
                                   "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in m["faqs"]]}
 
-    facts = "".join("<span>%s</span>" % e(f) for f in (
-        "%d mocks" % m["mocks"], "%d questions each" % m["questions"],
+    facts = "<span>%s</span>" % live_count(m, "1 mock", "{n} mocks") + "".join("<span>%s</span>" % e(f) for f in (
+        "%d questions each" % m["questions"],
         "%d minutes" % m["minutes"], "%d%% pass mark" % m["pass_percent"]))
-    includes = "".join("<li>%s</li>" % e(i) for i in m["includes"])
+    includes = "".join("<li>%s</li>" % count_copy(m, i) for i in m["includes"])
     steps = "".join("<li>%s</li>" % e(s) for s in ACCESS_STEPS)
     faq_html = "".join('<details><summary>%s</summary><p>%s</p></details>' % (e(q), e(a)) for q, a in m["faqs"])
     disclaimer = m["disclaimer"]
@@ -816,7 +853,7 @@ def mock_exam_page(m):
     return head("%s — Practice Tests | OMNyra Group" % title,
                 "%s %d full-length mocks. %s." % (m["desc"], m["mocks"], " or ".join(
                     "%d months for %s" % (x["months"], fmt_inr(x["inr"])) for x in m["plans"])),
-                path, [product, faq_schema, breadcrumb(crumbs)]) + body + footer()
+                path, [product, faq_schema, breadcrumb(crumbs)]) + body + with_count_scripts(footer())
 
 
 # ---------------------------------------------------------------- legal pages
