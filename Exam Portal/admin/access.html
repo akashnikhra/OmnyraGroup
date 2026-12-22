@@ -152,7 +152,7 @@
         <div class="btn-row" style="margin-top:12px;">
           <button class="btn btn-primary" id="emailAllBtn">Email invite to all listed (one per student)</button>
         </div>
-        <p class="help" style="margin-top:12px;">Invite emails come from <strong>omnyra.training@gmail.com</strong>. If a student never got it: check spam and the email spelling, then press <strong>Resend email</strong> — or ask them to open Student login → Log in tab → <strong>Resend confirmation email</strong>. <strong>Revoke</strong> blocks starting that exam instantly (server-enforced).</p>
+        <p class="help" style="margin-top:12px;">Invite emails come from <strong>omnyra.training@gmail.com</strong>. If a student never got it: check spam and the email spelling, then press <strong>Resend email</strong> (if their invite link has expired — over 24 hours old and never used to log in — it sends a set-password link instead) — or ask them to open Student login → Log in tab → <strong>Resend confirmation email</strong>. <strong>Revoke</strong> blocks starting that exam instantly (server-enforced).</p>
       </section>
 
       <details id="advancedCodes" class="section format-guide">
@@ -438,7 +438,12 @@
 
     /* One invite email per student: their earliest live invite (a second id for the same
        unconfirmed email would make send-invites recreate the account and kill the first link). */
-    async function emailStudents(emails) {
+    /* opts.setPasswordFallback (Resend email / email-all only): a student who already has an
+       account gets no new invite from send-invites. If their invite link has expired
+       (A.inviteLinkState), send Supabase's set-password email instead, the same one as
+       Student login → Forgot password?. Students who signed in, or whose link is under
+       24 hours old, get nothing new. */
+    async function emailStudents(emails, opts) {
       const want = new Set(emails.map(lc));
       if (!want.size) return;
       try {
@@ -447,20 +452,53 @@
         if (!ids.length) { P.notify({ type: 'info', title: 'No invite emails needed — no live access to email about.' }); return; }
         P.notify({ type: 'info', title: 'Sending ' + ids.length + ' invite email' + (ids.length === 1 ? '' : 's') + '…' });
         const res = await R.sendInviteEmailsChunked(ids);
-        notifyEmailResults(res.results);
+        const links = opts && opts.setPasswordFallback ? await sendSetPasswordLinks(res.results) : null;
+        notifyEmailResults(res.results, links);
         await refreshInvites();
       } catch (e) { fail("Invite emails could not be sent.", e); }
     }
-    function notifyEmailResults(results) {
+    const SET_PASS_URL = new URL('../student/login.html', window.location.href).href.split(/[?#]/)[0] + '?recovery=1';
+    async function sendSetPasswordLinks(results) {
+      const out = { sent: [], fresh: [], other: 0, failed: [] };
+      const now = new Date(), seen = new Set();
+      for (const r of results || []) {
+        const email = lc(r.email);
+        if (r.status !== 'already_registered' || !email || seen.has(email)) continue;
+        seen.add(email);
+        const state = A.inviteLinkState(students.find(s => s.email === email), now);
+        if (state === 'fresh') { out.fresh.push(email); continue; }
+        if (state !== 'expired') { out.other++; continue; }
+        try {
+          const { error } = await R.sb.auth.resetPasswordForEmail(email, { redirectTo: SET_PASS_URL });
+          if (error) throw error;
+          out.sent.push(email);
+        } catch (e) {
+          const m = ((e && e.message) || '') + ' ' + ((e && e.status) || '');
+          out.failed.push(email + ' (' + (/security purposes|only request this|rate limit|too many|429/i.test(m)
+            ? 'a link was just sent — wait a minute and try again' : P.friendlyError(e)) + ')');
+        }
+      }
+      return out;
+    }
+    function notifyEmailResults(results, links) {
       const rs = results || [];
       const sent = rs.filter(r => r.status === 'sent' || r.status === 'resent').length;
-      const dup = rs.filter(r => r.status === 'already_registered').length;
+      const dup = links ? links.other : rs.filter(r => r.status === 'already_registered').length;
       const skip = rs.filter(r => String(r.status).indexOf('skipped') === 0).length;
       const failed = rs.filter(r => r.status === 'failed');
       const detail = [];
+      const linkNotes = links ? links.sent.length + links.fresh.length + links.failed.length : 0;
+      if (links && links.sent.length) P.notify({ type: 'success',
+        title: links.sent.length + ' set-password link' + (links.sent.length === 1 ? '' : 's') + ' sent (invite link had expired)',
+        detail: links.sent.map(e => e + ' — open the email from omnyra.training@gmail.com, choose a password, then log in. The link expires in 24 hours.') });
+      if (links && links.fresh.length) P.notify({ type: 'info',
+        title: 'Invite link still valid — nothing new sent',
+        detail: links.fresh.map(e => e + ' was emailed less than 24 hours ago. Ask them to use that email, or press Resend email again once it is 24 hours old.') });
+      if (links && links.failed.length) P.notify({ type: 'error',
+        title: links.failed.length + ' set-password link' + (links.failed.length === 1 ? '' : 's') + ' failed', detail: links.failed });
       if (dup) detail.push(dup + ' already had an account — the new exams appear on their next login.');
       if (skip) detail.push(skip + ' skipped (revoked, paused code or access ended).');
-      if (sent || !failed.length) {
+      if (sent || (!failed.length && (detail.length || !linkNotes))) {
         P.notify({ type: 'success', title: sent ? sent + ' invite email' + (sent === 1 ? '' : 's') + ' sent.' : 'No new emails needed.', detail });
       } else if (detail.length) {
         P.notify({ type: 'info', title: 'Other students', detail });
@@ -762,7 +800,7 @@
           P.notify({ type: 'success', title: ids.length + ' exam(s) reinstated for ' + s.email + '.' });
         } else if (attr === 'data-resend') {
           t.disabled = true;
-          await emailStudents([s.email]);
+          await emailStudents([s.email], { setPasswordFallback: true });
           return;
         }
         await refreshInvites();
@@ -809,7 +847,7 @@
 
     document.getElementById('emailAllBtn').addEventListener('click', async () => {
       const emails = filteredStudents().filter(s => s.status === 'invited' || s.status === 'registered').map(s => s.email);
-      if (emails.length && window.confirm("Send one invite email to each of " + emails.length + " student(s)? Each gets a set-password link from omnyra.training@gmail.com.")) await emailStudents(emails);
+      if (emails.length && window.confirm("Send one invite email to each of " + emails.length + " student(s)? Each gets a set-password link from omnyra.training@gmail.com.")) await emailStudents(emails, { setPasswordFallback: true });
       else if (!emails.length) P.notify({ type: 'info', title: 'Nothing to email — no students with live access in the current filter.' });
     });
 

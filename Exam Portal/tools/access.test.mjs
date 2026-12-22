@@ -284,3 +284,16 @@ test("M4 parseExamCell: draft exams are reported, not granted", () => {
   assert.deepEqual(r.examIds, ["aigp-practice-5"]);
   assert.deepEqual(r.unpublished, ["AIGP-6", "aigp-practice-6"]);
 });
+
+test("inviteLinkState: only an invited student whose link is over 24h old (or never sent) counts as expired", () => {
+  const now = d("2026-12-22T12:00:00Z");
+  const st = (status, emailedAt) => ({ email: "k@x.com", status, emailedAt });
+  assert.equal(A.inviteLinkState(st("invited", "2026-12-21T11:59:59Z"), now), "expired");
+  assert.equal(A.inviteLinkState(st("invited", "2026-12-21T12:00:00Z"), now), "expired");
+  assert.equal(A.inviteLinkState(st("invited", "2026-12-21T12:00:01Z"), now), "fresh");
+  assert.equal(A.inviteLinkState(st("invited", null), now), "expired");
+  assert.equal(A.inviteLinkState(st("registered", "2026-10-01T00:00:00Z"), now), "signed-in");
+  assert.equal(A.inviteLinkState(st("revoked", "2026-10-01T00:00:00Z"), now), "none");
+  assert.equal(A.inviteLinkState(st("expired", "2026-10-01T00:00:00Z"), now), "none");
+  assert.equal(A.inviteLinkState(undefined, now), "none");
+});
