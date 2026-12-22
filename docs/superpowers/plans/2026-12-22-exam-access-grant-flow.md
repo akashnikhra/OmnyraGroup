@@ -33,7 +33,7 @@
 
 ### Task 0: Branch and spec commit
 
-- [ ] **Step 1:** From `F:\OmnyraGroup`: `git worktree add -b feat/admin-grant-access <worktree> feat/exam-access-duration (done by controller; main lacks access.js)`. Expected: switched; the unrelated working-tree changes carry over untouched.
+- [ ] **Step 1:** From `F:\OmnyraGroup`: `git switch -c feat/admin-grant-access main`. Expected: switched; the unrelated working-tree changes carry over untouched.
 - [ ] **Step 2:** `git add -- "docs/superpowers/specs/2026-12-22-exam-access-grant-flow-design.md" "docs/superpowers/plans/2026-12-22-exam-access-grant-flow.md"` and commit only those paths: `docs(exam-portal): grant-access flow design + plan`.
 
 ### Task 1: Access rules in `access.js`
@@ -102,7 +102,7 @@
   - `ensureCodesForExams(examIds: string[]) -> {map: {[examId]: code}, created: string[], blocked: string[]}`: one `listExamCodes()`, then per exam `pickCodeForExam`. For `null`, call `createExamCode({code: autoCodeName(id, taken), examId: id, label: "auto"})`. For `{blocked}`, add to `blocked`.
   - `sendInviteEmailsChunked(ids: string[]) -> {results}`: calls `sendInviteEmails` in chunks of 200 and concatenates the results.
 
-- [ ] **Step 1:** Write a failing static test: `remote.js` defines all three, `listAllInvitesAdmin` contains `.range(`, `ensureCodesForExams` contains `label: "auto"`, and all three appear in the `window.OmnyraRemote = {` export block. No file under `Exam Portal/supabase/` is in `git diff --name-only feat/exam-access-duration` (run via `subprocess`).
+- [ ] **Step 1:** Write a failing static test: `remote.js` defines all three, `listAllInvitesAdmin` contains `.range(`, `ensureCodesForExams` contains `label: "auto"`, and all three appear in the `window.OmnyraRemote = {` export block. No file under `Exam Portal/supabase/` is in `git diff --name-only main` (run via `subprocess`).
 - [ ] **Step 2:** Run the tests. Expected: FAIL.
 - [ ] **Step 3:** Implement.
 - [ ] **Step 4:** Run `python -m unittest tests.test_exam_access tests.test_exam_access_grant -v`. Expected: PASS.
@@ -181,5 +181,5 @@
 ### Task 8: Final verification
 
 - [ ] **Step 1:** `node --test "Exam Portal/tools/access.test.mjs"`, `python -m unittest discover tests -v` and `npx playwright test` (in `Website`). Expected: all PASS.
-- [ ] **Step 2:** `git diff --name-only feat/exam-access-duration -- "Exam Portal/supabase"`. Expected: empty.
+- [ ] **Step 2:** `git diff --name-only main -- "Exam Portal/supabase"`. Expected: empty.
 - [ ] **Step 3:** Browser: serve `F:/OmnyraGroup`, open `admin/access.html`. Without an admin session the page redirects to login; check there that the error notification renders. Live grant, top-up and email flows need the user's admin sign-in, so ask them to sign in in the browser pane, or report these as not verified.
