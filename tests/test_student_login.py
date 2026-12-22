@@ -106,6 +106,18 @@ class StudentLoginPageTests(unittest.TestCase):
             body = block_after(self.h, marker, 600)
             self.assertIn("if (" + flag + ") return;", body, marker)
 
+    def test_set_password_success_points_to_code_fallback(self):
+        # Supabase reports success for an unknown email without sending
+        # anything, so the success pop-up must name the exam-code route.
+        body = block_after(self.h, "async function sendSetPasswordLink(", 1400)
+        succ = body[body.index("type: 'success'"):]
+        self.assertIn("Set up with your exam code", succ[:400])
+
+    def test_expired_invite_gets_one_popup(self):
+        # An expired invite link arrives with ?invited=1 and #error=...;
+        # only the expired-invite card should speak.
+        self.assertRegex(self.h, r"if \(errCode && !inviteMode\)")
+
 
 if __name__ == "__main__":
     unittest.main()

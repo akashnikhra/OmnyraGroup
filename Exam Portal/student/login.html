@@ -217,7 +217,7 @@
         const { error } = await R.sb.auth.resetPasswordForEmail(String(email).trim(), { redirectTo: base + "?recovery=1" });
         if (error) throw error;
         P.notify({ type: 'success', title: "Set-password link sent from " + SENDER,
-          detail: "Open it, choose a password, and you're in. Check spam if it isn't there in a minute." });
+          detail: "Open it, choose a password, and you're in. Check spam too. Nothing after a few minutes? Use \"No invite email? Set up with your exam code\" on the sign-in page." });
         cooldown(btn, label, 60);
       } catch (ex) {
         P.notify({ type: 'error', title: "Couldn't send the link", detail: P.friendlyError(ex) });
@@ -286,7 +286,8 @@
       const qp = new URLSearchParams(window.location.search);
       const hp = new URLSearchParams((window.location.hash || "#").replace(/^#/, ""));
       const errCode = qp.get('error') || hp.get('error');
-      if (errCode) {
+      // An expired invite link (?invited=1) is explained by its own card below.
+      if (errCode && !inviteMode) {
         const desc = ((qp.get('error_description') || hp.get('error_description') || '').replace(/\+/g, ' '));
         if (/expired|invalid/i.test(desc + ' ' + errCode)) {
           P.notify({ type: 'error', title: "That email link expired or was already used",
@@ -294,6 +295,8 @@
         } else {
           P.notify({ type: 'error', title: "Sign-up link failed", detail: desc || errCode });
         }
+      }
+      if (errCode) {
         const url = new URL(window.location.href);
         url.search = ''; url.hash = '';
         window.history.replaceState({}, '', url.toString());
