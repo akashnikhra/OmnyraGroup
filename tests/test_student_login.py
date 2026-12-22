@@ -119,5 +119,44 @@ class StudentLoginPageTests(unittest.TestCase):
         self.assertRegex(self.h, r"if \(errCode && !inviteMode\)")
 
 
+class DeferredMinorLoginTests(unittest.TestCase):
+    def setUp(self):
+        self.h = read("student/login.html")
+
+    def test_set_password_waits_for_backend(self):
+        # Clicked during the first seconds, R.sb is still null.
+        body = block_after(self.h, "async function sendSetPasswordLink(", 1400)
+        self.assertIn("await R.ready", body)
+        self.assertLess(body.index("await R.ready"), body.index("resetPasswordForEmail"))
+        self.assertIn('R.mode() !== "remote"', body)
+
+    def test_no_access_message_mentions_ended_access(self):
+        i = self.h.index('"This email has no exam access. Ask OMNyra to add you."')
+        self.assertIn("access has ended", self.h[i:i + 300])
+
+    def test_set_password_buttons_share_cooldown(self):
+        self.assertIn("const SET_PASS_BTNS = ['forgotBtn', 'setPassLinkBtn', 'expiredSendBtn']", self.h)
+        body = block_after(self.h, "async function sendSetPasswordLink(", 1800)
+        self.assertIn("SET_PASS_BTNS.forEach", body)
+        self.assertIn("rateLimited(", body)
+        self.assertRegex(self.h, r"function rateLimited\(")
+
+    def test_eye_button_keeps_fixed_label(self):
+        for pid in ("loginPass", "setupPass", "setupPass2", "invitePass", "invitePass2"):
+            tag = re.search(r'<input[^>]*id="%s"[^>]*>' % pid, self.h).group(0)
+            self.assertIn("aria-label=", tag, pid)
+        toggle = block_after(self.h, "document.querySelectorAll('[data-toggle-pass]')", 900)
+        self.assertNotIn("setAttribute('aria-label'", toggle)
+        self.assertIn("aria-pressed", toggle)
+        self.assertIn("EYE_OFF", toggle)
+
+    def test_sign_in_errors_replace_each_other(self):
+        self.assertIn("P.dismissNotify(lastSignInPop)", self.h)
+
+    def test_local_mode_hides_code_fallback(self):
+        i = self.h.index('if (R.mode() !== "remote") {')
+        self.assertIn("$('showSetupLink').hidden = true", self.h[i:i + 1500])
+
+
 if __name__ == "__main__":
     unittest.main()

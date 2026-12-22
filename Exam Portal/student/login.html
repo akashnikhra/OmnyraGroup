@@ -59,8 +59,8 @@
             </label>
             <label class="field" style="margin-top:12px;">Password
               <span class="pass-wrap">
-                <input type="password" id="loginPass" autocomplete="current-password" required>
-                <button class="pass-toggle" type="button" data-toggle-pass="loginPass" aria-label="Show password"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+                <input type="password" id="loginPass" aria-label="Password" autocomplete="current-password" required>
+                <button class="pass-toggle" type="button" data-toggle-pass="loginPass" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
               </span>
             </label>
             <div class="btn-row" style="align-items:center;justify-content:space-between;">
@@ -93,14 +93,14 @@
             <div class="grid" style="grid-template-columns:1fr 1fr;gap:14px;margin-top:12px;">
               <label class="field">New password (min 8 characters)
                 <span class="pass-wrap">
-                  <input type="password" id="setupPass" autocomplete="new-password" required minlength="8">
-                  <button class="pass-toggle" type="button" data-toggle-pass="setupPass" aria-label="Show password"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+                  <input type="password" id="setupPass" aria-label="New password" autocomplete="new-password" required minlength="8">
+                  <button class="pass-toggle" type="button" data-toggle-pass="setupPass" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
                 </span>
               </label>
               <label class="field">Confirm password
                 <span class="pass-wrap">
-                  <input type="password" id="setupPass2" autocomplete="new-password" required minlength="8">
-                  <button class="pass-toggle" type="button" data-toggle-pass="setupPass2" aria-label="Show password"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+                  <input type="password" id="setupPass2" aria-label="Confirm password" autocomplete="new-password" required minlength="8">
+                  <button class="pass-toggle" type="button" data-toggle-pass="setupPass2" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
                 </span>
               </label>
             </div>
@@ -119,14 +119,14 @@
           <div id="invitePassWrap" hidden>
             <label class="field">Set your password (min 8 characters)
               <span class="pass-wrap">
-                <input type="password" id="invitePass" autocomplete="new-password" minlength="8">
-                <button class="pass-toggle" type="button" data-toggle-pass="invitePass" aria-label="Show password"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+                <input type="password" id="invitePass" aria-label="New password" autocomplete="new-password" minlength="8">
+                <button class="pass-toggle" type="button" data-toggle-pass="invitePass" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
               </span>
             </label>
             <label class="field" style="margin-top:12px;">Confirm password
               <span class="pass-wrap">
-                <input type="password" id="invitePass2" autocomplete="new-password" minlength="8">
-                <button class="pass-toggle" type="button" data-toggle-pass="invitePass2" aria-label="Show password"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+                <input type="password" id="invitePass2" aria-label="Confirm password" autocomplete="new-password" minlength="8">
+                <button class="pass-toggle" type="button" data-toggle-pass="invitePass2" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
               </span>
             </label>
             <div class="btn-row">
@@ -176,28 +176,32 @@
     // Every message is a pop-up; the field at fault gets a red outline.
     function fieldError(el, title, detail) {
       if (el) { el.classList.add('field-invalid'); el.focus(); }
-      P.notify({ type: 'error', title, detail });
+      return P.notify({ type: 'error', title, detail });
     }
     document.querySelectorAll('input').forEach(el =>
       el.addEventListener('input', () => el.classList.remove('field-invalid')));
 
-    // Show/hide eye on every password field.
+    // Show/hide eye on every password field. The button's name stays
+    // "Show password"; aria-pressed and the icon say which state it is in.
+    const EYE = '<path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/>';
+    const EYE_OFF = '<path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/><line x1="3" y1="3" x2="21" y2="21"/>';
     document.querySelectorAll('[data-toggle-pass]').forEach(btn => {
       btn.addEventListener('click', () => {
         const input = $(btn.getAttribute('data-toggle-pass'));
         if (!input) return;
         const show = input.type === 'password';
         input.type = show ? 'text' : 'password';
-        btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
         btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+        btn.querySelector('svg').innerHTML = show ? EYE_OFF : EYE;
       });
     });
 
     function cooldown(btn, label, secs) {
+      clearInterval(btn._cool);
       let s = secs;
       btn.disabled = true;
       btn.textContent = label + " (" + s + "s)";
-      const t = setInterval(() => {
+      const t = btn._cool = setInterval(() => {
         s -= 1;
         if (s <= 0) { clearInterval(t); btn.disabled = false; btn.textContent = label; }
         else btn.textContent = label + " (" + s + "s)";
@@ -206,21 +210,39 @@
 
     // One set-password email for Forgot password, the hint after a failed
     // sign-in, and the expired-invite card (Supabase's reset flow, unchanged).
+    // The three set-password buttons send the same email, so they share one
+    // cooldown (a second request inside a minute is refused by Supabase).
+    const SET_PASS_BTNS = ['forgotBtn', 'setPassLinkBtn', 'expiredSendBtn'];
+    SET_PASS_BTNS.forEach(id => { const b = $(id); if (b) b.dataset.label = b.textContent; });
+    function rateLimited(ex) {
+      const m = ((ex && ex.message) || "") + " " + ((ex && ex.status) || "");
+      return /security purposes|only request this|rate limit|too many|429/i.test(m);
+    }
     async function sendSetPasswordLink(email, btn, emailEl) {
       if (!A.isEmail(email)) {
         fieldError(emailEl, "Enter your email first", "Type the email OMNyra invited, then try again.");
         return;
       }
-      const label = btn.textContent;
       btn.disabled = true;
+      // Clicked while the page is still connecting: wait for the backend.
+      await R.ready;
+      if (R.mode() !== "remote" || !R.sb) {
+        btn.disabled = false;
+        P.notify({ type: 'warning', title: "Still connecting", detail: "Sign-in isn't ready yet. Wait a moment and try again." });
+        return;
+      }
       try {
         const { error } = await R.sb.auth.resetPasswordForEmail(String(email).trim(), { redirectTo: base + "?recovery=1" });
         if (error) throw error;
         P.notify({ type: 'success', title: "Set-password link sent from " + SENDER,
           detail: "Open it, choose a password, and you're in. Check spam too. Nothing after a few minutes? Use \"No invite email? Set up with your exam code\" on the sign-in page." });
-        cooldown(btn, label, 60);
+        SET_PASS_BTNS.forEach(id => { const b = $(id); if (b) cooldown(b, b.dataset.label, 60); });
       } catch (ex) {
-        P.notify({ type: 'error', title: "Couldn't send the link", detail: P.friendlyError(ex) });
+        if (rateLimited(ex)) {
+          P.notify({ type: 'warning', title: "Link already sent", detail: "Please wait a minute before asking for another one, and check your inbox and spam." });
+        } else {
+          P.notify({ type: 'error', title: "Couldn't send the link", detail: P.friendlyError(ex) });
+        }
         btn.disabled = false;
       }
     }
@@ -308,6 +330,7 @@
         const el = $(id); if (el) el.disabled = true;
       });
       ["setupBtn","loginBtn","forgotBtn","resendBtn","setPassLinkBtn"].forEach(id => { const el = $(id); if (el) el.disabled = true; });
+      $('showSetupLink').hidden = true;
       P.notify({ type: 'warning', title: "Sign-in isn't connected here",
         detail: "Invite sign-in needs the backend (admin: set assets/config.js). You can still practise locally: Continue to exams." });
       const a = document.createElement("a");
@@ -455,6 +478,7 @@
 
     // ---------- sign in ----------
     let signingIn = false;
+    let lastSignInPop = null;
     document.getElementById('loginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       if (signingIn) return;
@@ -462,36 +486,38 @@
       try { await signIn(); } finally { signingIn = false; }
     });
     async function signIn() {
+      // One sign-in message at a time: drop the previous one.
+      if (lastSignInPop) { P.dismissNotify(lastSignInPop); lastSignInPop = null; }
       const btn = $('loginBtn');
       btn.disabled = true;
       hideHints();
       const email = $('loginEmail').value.trim();
       const pass = $('loginPass').value;
-      if (!A.isEmail(email)) { btn.disabled = false; fieldError($('loginEmail'), "Check your email", "Enter the email OMNyra invited."); return; }
-      if (!pass) { btn.disabled = false; fieldError($('loginPass'), "Enter your password", "First time? Use the link in your invite email to set one."); return; }
+      if (!A.isEmail(email)) { btn.disabled = false; lastSignInPop = fieldError($('loginEmail'), "Check your email", "Enter the email OMNyra invited."); return; }
+      if (!pass) { btn.disabled = false; lastSignInPop = fieldError($('loginPass'), "Enter your password", "First time? Use the link in your invite email to set one."); return; }
       try {
         await R.signInWithPassword(email, pass);
       } catch (ex) {
         const msg = (ex && ex.message) || "";
         if (/Email not confirmed/i.test(msg)) {
           $('resendBtn').hidden = false;
-          P.notify({ type: 'error', title: "Email not confirmed yet",
+          lastSignInPop = P.notify({ type: 'error', title: "Email not confirmed yet",
             detail: "Click the confirmation link from " + SENDER + " first. Lost it? Press Resend confirmation email." });
         } else if (/Invalid login credentials/i.test(msg)) {
           // Explain why, using the existing pre-auth access check.
           let ok = null;
           try { ok = await R.checkInvite(email); } catch (err) { ok = null; }
           if (ok === false) {
-            P.notify({ type: 'error', title: "This email has no exam access. Ask OMNyra to add you.",
-              detail: "Check the spelling, or use the exact email your invite was sent to." });
+            lastSignInPop = P.notify({ type: 'error', title: "This email has no exam access. Ask OMNyra to add you.",
+              detail: "Check the spelling and use the exact email your invite was sent to. If you had access before, your access has ended: contact OMNyra to renew." });
           } else if (ok === true) {
             $('setPassLinkBtn').hidden = false;
-            fieldError($('loginPass'), "Wrong password, or you haven't set one yet.",
+            lastSignInPop = fieldError($('loginPass'), "Wrong password, or you haven't set one yet.",
               "Try again, or press Email me a set-password link.");
           } else {
-            P.notify({ type: 'error', title: "Wrong email or password.", detail: "Try again, or press Forgot password? to reset it." });
+            lastSignInPop = P.notify({ type: 'error', title: "Wrong email or password.", detail: "Try again, or press Forgot password? to reset it." });
           }
-        } else P.notify({ type: 'error', title: "Couldn't sign in", detail: P.friendlyError(ex) });
+        } else lastSignInPop = P.notify({ type: 'error', title: "Couldn't sign in", detail: P.friendlyError(ex) });
         btn.disabled = false;
         return;
       }
@@ -505,7 +531,7 @@
           let ended = null;
           try { ended = await R.myExpiredAccess(); } catch (e) {}
           await R.signOut();
-          P.notify({ type: 'error',
+          lastSignInPop = P.notify({ type: 'error',
             title: ended ? "Your access ended on " + A.fmtDate(ended) : "No active exam access",
             detail: ended ? "Contact OMNyra to renew." : "Your access was revoked or has expired. Contact OMNyra." });
           btn.disabled = false;
