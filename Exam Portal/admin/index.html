@@ -101,7 +101,8 @@
     try {
       guard = await R.requireAdmin("login.html");
     } catch (e) {
-      document.getElementById('sessionLine').textContent = P.friendlyError(e) + " Returning to admin sign-in…";
+      document.getElementById('sessionLine').textContent = "Returning to admin sign-in…";
+      P.notify({ type: 'error', title: 'Admin sign-in required', detail: P.friendlyError(e) });
       setTimeout(() => window.location.replace("login.html"), 1600);
       throw e;
     }
@@ -159,10 +160,11 @@
         try {
           await R.setExamStatus(id, action);
           window.location.reload();
-        } catch (ex) { t.disabled = false; P.toast(P.friendlyError(ex)); }
+        } catch (ex) { t.disabled = false; P.notify({ type: 'error', title: 'Could not change the exam status.', detail: P.friendlyError(ex) }); }
       });
     } catch (e) {
       document.getElementById('examMeta').textContent = 'Could not load exams.';
+      P.notify({ type: 'error', title: 'Could not load exams.', detail: P.friendlyError(e) });
       document.getElementById('examRows').innerHTML = '<tr><td colspan="8">' + P.esc(P.friendlyError(e)) + '</td></tr>';
     }
   </script>

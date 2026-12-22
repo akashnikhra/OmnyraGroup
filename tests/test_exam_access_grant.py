@@ -147,5 +147,20 @@ class TopUpBannerTests(unittest.TestCase):
         self.assertIn("access_expires_at: st.access_expires_at", self.h)
 
 
+ADMIN_PAGES = ("admin/access.html", "admin/login.html", "admin/upload.html", "admin/index.html", "admin/students.html")
+
+
+class AdminPopupTests(unittest.TestCase):
+    def test_no_inline_message_elements(self):
+        for page in ADMIN_PAGES:
+            h = read(page)
+            self.assertEqual(re.findall(r'<(?:p|div|span)[^>]*id="\w*(?:Error|Status|Sent|Ok)"', h), [], page)
+            self.assertNotIn('class="error-text"', h, page)
+
+    def test_pages_use_notify(self):
+        for page in ADMIN_PAGES:
+            self.assertIn("P.notify(", read(page), page)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -217,7 +217,7 @@
       if (!g) throw new Error('redirect');
       me = await R.getProfile().catch(() => null);
     } catch (e) {
-      P.toast(P.friendlyError(e));
+      P.notify({ type: 'error', title: 'Admin sign-in required', detail: P.friendlyError(e) + ' Returning to admin sign-in…' });
       setTimeout(() => window.location.replace("login.html"), 1600);
       throw e;
     }
