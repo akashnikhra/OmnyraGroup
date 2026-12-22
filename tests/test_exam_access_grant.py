@@ -33,5 +33,38 @@ class NotifyTests(unittest.TestCase):
             self.assertIn(s, css)
 
 
+class RemoteHelperTests(unittest.TestCase):
+    def setUp(self):
+        self.js = read("assets/remote.js")
+
+    def fn(self, name):
+        start = self.js.index("async function %s(" % name)
+        nxt = self.js.find("\nasync function ", start + 10)
+        return self.js[start:nxt if nxt != -1 else len(self.js)]
+
+    def test_helpers_defined_and_exported(self):
+        exports = self.js[self.js.index("window.OmnyraRemote = {"):]
+        for name in ("listAllInvitesAdmin", "ensureCodesForExams", "sendInviteEmailsChunked"):
+            self.assertIn("async function %s(" % name, self.js)
+            self.assertIn(name, exports)
+
+    def test_all_invites_are_paged(self):
+        self.assertIn(".range(", self.fn("listAllInvitesAdmin"))
+
+    def test_auto_codes_are_labelled(self):
+        body = self.fn("ensureCodesForExams")
+        self.assertIn('label: "auto"', body)
+        self.assertIn("pickCodeForExam", body)
+        self.assertIn("autoCodeName", body)
+
+    def test_email_chunks_of_200(self):
+        self.assertIn("200", self.fn("sendInviteEmailsChunked"))
+
+    def test_no_backend_files_changed(self):
+        out = subprocess.run(["git", "diff", "--name-only", BASE, "--", "Exam Portal/supabase"],
+                             cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+        self.assertEqual(out, "")
+
+
 if __name__ == "__main__":
     unittest.main()
