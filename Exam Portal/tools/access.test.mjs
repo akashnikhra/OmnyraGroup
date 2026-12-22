@@ -143,7 +143,9 @@ test("planGrant explicit months: one end per email, warns on a different current
   const known = [inv("1", "a@x.com", "AIGP-1-NEW", "aigp-practice-1", "2027-02-17T00:00:00.000Z")];
   const p = A.planGrant({ emails: ["a@x.com", "n@x.com"], examIds: ["aigp-practice-1", "aigp-practice-5"], mode: 6, known, now: NOW });
   const end = A.addMonths(NOW, 6).toISOString();
-  assert.equal(p.rows.length, 4);
+  // a@ already holds aigp-practice-1 live: only the new exam is written (spec: new grants only).
+  assert.deepEqual(p.rows.map(r => r.email + "|" + r.exam_id), [
+    "a@x.com|aigp-practice-5", "n@x.com|aigp-practice-1", "n@x.com|aigp-practice-5"]);
   assert.ok(p.rows.every(r => r.access_expires_at === end));
   assert.equal(p.errors.length, 0);
   assert.equal(p.warnings.length, 1);
@@ -215,4 +217,30 @@ test("dropUnchanged: skips grants the student already has with the same end", ()
   ];
   assert.deepEqual(A.dropUnchanged(rows, have).map(r => r.exam_id + "|" + r.email + "|" + r.access_expires_at), [
     "aigp-practice-5|a@x.com|null", "aigp-practice-1|b@x.com|2027-09-01T00:00:00.000Z"]);
+});
+
+test("planGrant explicit months never shortens a held exam; an ended exam is renewed", () => {
+  const known = [
+    inv("1", "u@x.com", "AIGP-1-NEW", "aigp-practice-1", null),                        // no limit, live
+    inv("2", "e@x.com", "AIGP-1-NEW", "aigp-practice-1", "2026-12-01T00:00:00.000Z"),  // ended
+    inv("3", "r@x.com", "AIGP-1-NEW", "aigp-practice-1", null, "revoked"),             // revoked
+  ];
+  const p = A.planGrant({ emails: ["u@x.com", "e@x.com", "r@x.com"], examIds: ["aigp-practice-1", "aigp-practice-2"], mode: 2, known, now: NOW });
+  assert.deepEqual(p.rows.map(r => r.email + "|" + r.exam_id), [
+    "u@x.com|aigp-practice-2", "e@x.com|aigp-practice-1", "e@x.com|aigp-practice-2",
+    "r@x.com|aigp-practice-1", "r@x.com|aigp-practice-2"]);
+  const u = p.warnings.find(w => w.email === "u@x.com");
+  assert.match(u.msg, /1 exam already held is left as is/);
+});
+
+test("rowCode: reuses the student's existing invite code for that exam", () => {
+  const have = [
+    inv("1", "a@x.com", "AIGP-M1", "aigp-practice-1", null),
+    inv("2", "a@x.com", "AIGP-OLD", "aigp-practice-2", null, "revoked"),
+  ];
+  const map = { "aigp-practice-1": "AIGP-NEW1", "aigp-practice-2": "AIGP-NEW2", "aigp-practice-5": "AIGP-5" };
+  assert.equal(A.rowCode({ email: "A@x.com", exam_id: "aigp-practice-1" }, have, map), "AIGP-M1");
+  assert.equal(A.rowCode({ email: "a@x.com", exam_id: "aigp-practice-2" }, have, map), "AIGP-OLD");
+  assert.equal(A.rowCode({ email: "a@x.com", exam_id: "aigp-practice-5" }, have, map), "AIGP-5");
+  assert.equal(A.rowCode({ email: "b@x.com", exam_id: "aigp-practice-1" }, have, map), "AIGP-NEW1");
 });

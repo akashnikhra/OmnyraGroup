@@ -162,5 +162,23 @@ class AdminPopupTests(unittest.TestCase):
             self.assertIn("P.notify(", read(page), page)
 
 
+class ReviewFixTests(unittest.TestCase):
+    def setUp(self):
+        self.h = read("admin/access.html")
+
+    def test_end_dates_from_full_paged_list(self):
+        # invitesForEmails is unpaged (1000-row cap): grant + bulk must use the full list.
+        self.assertNotIn("R.invitesForEmails(", self.h)
+
+    def test_grant_click_guarded_before_any_await(self):
+        i = self.h.index("getElementById('grantBtn').addEventListener('click'")
+        body = self.h[i:i + 600]
+        self.assertIn("if (granting) return;", body)
+        self.assertLess(body.index("granting = true"), body.index("await "))
+
+    def test_write_reuses_existing_code(self):
+        self.assertIn("A.rowCode(", self.h)
+
+
 if __name__ == "__main__":
     unittest.main()

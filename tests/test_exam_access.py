@@ -86,8 +86,10 @@ class AdminPageTests(unittest.TestCase):
         js = read("assets/remote.js")
         self.assertRegex(js, r"async function invitesForEmails\(emails\)")
         self.assertIn("invitesForEmails", js[js.index("window.OmnyraRemote = {"):])
-        # single form and bulk both ask the server, not just the 1000 loaded rows
-        self.assertGreaterEqual(self.h.count("R.invitesForEmails("), 2)
+        # Grant and bulk both reload the full paged list from the server before reading end dates
+        # (invitesForEmails itself is unpaged and capped at 1000 rows, so the page no longer uses it)
+        self.assertGreaterEqual(self.h.count("await refreshInvites();"), 2)
+        self.assertIn("R.listAllInvitesAdmin()", self.h)
 
     def test_bulk_column_and_errors(self):
         self.assertIn("access_months", self.h)

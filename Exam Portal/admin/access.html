@@ -353,14 +353,12 @@
       return r.value === 'keep' ? 'keep' : r.value === 'none' ? null : Number(r.value);
     }
 
-    // Current end dates for the typed emails, straight from the database (not the loaded list).
+    // Current invites of the typed emails, from the full paged list (no 1000-row cut-off).
     let known = [], knownFor = "", lookupTimer = null;
-    async function lookupKnown(emails) {
-      const key = emails.join(',');
-      if (key === knownFor) return;
-      try { known = emails.length ? await R.invitesForEmails(emails) : []; }
-      catch (e) { known = invites; console.warn('[access] end-date lookup fell back to loaded list:', e); }
-      knownFor = key;
+    function lookupKnown(emails) {
+      const want = new Set(emails.map(lc));
+      known = invites.filter(r => want.has(lc(r.email)));
+      knownFor = emails.join(',');
     }
     function currentPlan() {
       const parsed = A.parseEmails(document.getElementById('grantEmails').value);
@@ -375,9 +373,10 @@
       if (!parsed.emails.length && !parsed.invalid.length) { box.innerHTML = ''; return; }
       const send = document.getElementById('grantSendEmail').checked;
       const students = plan ? new Set(plan.rows.map(r => r.email)).size : parsed.emails.length;
+      const nGrants = plan ? plan.rows.length : parsed.emails.length * examIds.length;
       let html = '<p><strong>' + parsed.emails.length + ' student' + (parsed.emails.length === 1 ? '' : 's') + ' × ' +
-        examIds.length + ' exam' + (examIds.length === 1 ? '' : 's') + ' = ' + (plan ? plan.rows.length : parsed.emails.length * examIds.length) +
-        ' grants</strong> · ' + (send ? students + ' invite email' + (students === 1 ? '' : 's') : 'no emails') + '</p>';
+        examIds.length + ' exam' + (examIds.length === 1 ? '' : 's') + ' → ' + nGrants + ' new grant' + (nGrants === 1 ? '' : 's') +
+        (plan && nGrants < parsed.emails.length * examIds.length ? ' (rest already held)' : '') + '</strong> · ' + (send ? students + ' invite email' + (students === 1 ? '' : 's') : 'no emails') + '</p>';
       const issues = parsed.invalid.map(t => '“' + P.esc(t) + '” is not a valid email')
         .concat(plan ? plan.errors.map(x => P.esc(x.email) + ' — ' + P.esc(x.msg)) : []);
       if (issues.length) html += '<ul class="preview-errors">' + issues.map(t => '<li>' + t + '</li>').join('') + '</ul>';
@@ -411,8 +410,9 @@
       }
       const fresh = A.dropUnchanged(rows, invites);
       const unchanged = rows.length - fresh.length;
-      const payload = fresh.filter(r => ensure.map[r.exam_id])
-        .map(r => ({ email: r.email, exam_code: ensure.map[r.exam_id], access_expires_at: r.access_expires_at }));
+      const byCode = A.codesByCode(codes);
+      const payload = fresh.map(r => ({ email: r.email, exam_code: A.rowCode(r, invites, ensure.map, byCode), access_expires_at: r.access_expires_at }))
+        .filter(r => r.exam_code);
       if (!payload.length) {
         P.notify({ type: 'info', title: 'Nothing to change', detail: unchanged ? 'These students already have those exams with the same end date.' : undefined });
         return { count: 0 };
@@ -457,9 +457,16 @@
         detail: failed.map(f => f.email + ' (' + (f.detail || f.status) + ')') });
     }
 
+    let granting = false;
     document.getElementById('grantBtn').addEventListener('click', async () => {
+      if (granting) return;
+      granting = true;
+      const btn = document.getElementById('grantBtn');
+      btn.disabled = true;
+      try {
       const emailsEl = document.getElementById('grantEmails');
-      await lookupKnown(A.parseEmails(emailsEl.value).emails);
+      await refreshInvites();
+      lookupKnown(A.parseEmails(emailsEl.value).emails);
       const { parsed, examIds, mode, plan } = currentPlan();
       updatePreview();
       markInvalid(emailsEl, !parsed.emails.length || parsed.invalid.length);
@@ -474,15 +481,14 @@
                    detail: plan.errors.map(x => x.email + ' — ' + x.msg).concat(['Pick 2 months, 6 months or No limit for them.']) });
         return;
       }
-      const btn = document.getElementById('grantBtn');
-      btn.disabled = true;
       try {
         const res = await writeGrants(plan.rows, { sendEmail: document.getElementById('grantSendEmail').checked });
         if (res.count) { emailsEl.value = ''; knownFor = ''; known = []; updatePreview(); }
       } catch (e) {
         if (e.code === 'INVITE_ROWS_INVALID' && e.rows) P.notify({ type: 'error', title: 'Some rows were rejected', detail: e.rows.map(r => r.id + ': ' + r.msg) });
         else fail("Access could not be granted.", e);
-      } finally { btn.disabled = false; }
+      }
+      } finally { granting = false; btn.disabled = false; }
     });
 
     /* ---------- bulk Excel/CSV: one row per student, several exams per cell ---------- */
@@ -533,10 +539,9 @@
     }
 
     async function validateInviteRows(rows) {
-      // End dates for every email in the file, from the database (not the loaded list).
-      let knownBulk = invites;
-      try { knownBulk = await R.invitesForEmails(rows.map(r => r.email)); }
-      catch (e) { console.warn('[access] end-date lookup fell back to loaded list:', e); }
+      // End dates for every email in the file, from a fresh full paged list (no 1000-row cut-off).
+      await refreshInvites();
+      const knownBulk = invites;
       const errs = [], good = [], seen = new Set(), fileEnds = {};
       const now = new Date();
       rows.forEach((r, i) => {

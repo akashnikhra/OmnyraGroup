@@ -179,10 +179,24 @@
         end = existing;
       } else {
         end = resolveExpiry(o.mode, existing, now);
+        // An explicit duration applies to new grants only: exams the student still holds
+        // (not revoked, not ended) keep their own end — use Extend to change those.
+        var held = {};
+        (o.known || []).forEach(function (r) {
+          if (lc(r.email) !== lc(email) || r.status === "revoked") return;
+          if (r.access_expires_at == null || new Date(r.access_expires_at).getTime() > now.getTime()) held[r.exam_id] = true;
+        });
+        var ids = (o.examIds || []).filter(function (id) { return !held[id]; });
+        var kept = (o.examIds || []).length - ids.length;
+        var parts = [];
         if (existing !== undefined && existing !== end) {
-          warnings.push({ email: email, msg: "new exams end " + (end ? fmtDate(end) : "No limit") +
-            "; current exams end " + (existing ? fmtDate(existing) : "No limit") });
+          parts.push("new exams end " + (end ? fmtDate(end) : "No limit") +
+            "; current exams end " + (existing ? fmtDate(existing) : "No limit"));
         }
+        if (kept) parts.push(kept + (kept === 1 ? " exam already held is" : " exams already held are") + " left as is");
+        if (parts.length) warnings.push({ email: email, msg: parts.join("; ") });
+        ids.forEach(function (id) { rows.push({ email: email, exam_id: id, access_expires_at: end }); });
+        return;
       }
       (o.examIds || []).forEach(function (id) { rows.push({ email: email, exam_id: id, access_expires_at: end }); });
     });
@@ -279,12 +293,25 @@
     });
   }
 
+  /* Exam code to write a grant on: the student's existing invite for that exam (so a
+   * re-grant updates it instead of adding a second row on another code), unless that
+   * code is known and not live; otherwise the exam's picked code from map. */
+  function rowCode(row, invites, map, byCode) {
+    var mine = (invites || []).filter(function (r) { return lc(r.email) === lc(row.email) && r.exam_id === row.exam_id; });
+    mine.sort(function (a, b) { return (a.status === "revoked") - (b.status === "revoked"); });
+    for (var i = 0; i < mine.length; i++) {
+      var c = byCode && byCode[mine[i].exam_code];
+      if (!byCode || (c && c.active && !(c.expires_at && new Date(c.expires_at) <= new Date()))) return mine[i].exam_code;
+    }
+    return (map || {})[row.exam_id];
+  }
+
   var api = { MONTHS: MONTHS, addMonths: addMonths, parseMonths: parseMonths, existingEnd: existingEnd,
               resolveExpiry: resolveExpiry, extendEnd: extendEnd, accessLabel: accessLabel, fmtDate: fmtDate,
               AIGP_FAMILY: AIGP_FAMILY, examFamily: examFamily, codesByCode: codesByCode, isLiveInvite: isLiveInvite,
               pickCodeForExam: pickCodeForExam, autoCodeName: autoCodeName, parseEmails: parseEmails,
               parseExamCell: parseExamCell, planGrant: planGrant, groupByStudent: groupByStudent,
-              topUpCandidates: topUpCandidates, oneInvitePerEmail: oneInvitePerEmail, dropUnchanged: dropUnchanged };
+              topUpCandidates: topUpCandidates, oneInvitePerEmail: oneInvitePerEmail, dropUnchanged: dropUnchanged, rowCode: rowCode };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.OmnyraAccess = api;
 })(typeof window !== "undefined" ? window : this);
