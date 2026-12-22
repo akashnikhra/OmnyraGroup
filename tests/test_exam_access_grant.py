@@ -66,5 +66,30 @@ class RemoteHelperTests(unittest.TestCase):
         self.assertEqual(out, "")
 
 
+class GrantPanelTests(unittest.TestCase):
+    def setUp(self):
+        self.h = read("admin/access.html")
+
+    def test_grant_panel_elements(self):
+        for i in ('id="grantEmails"', 'id="grantExams"', 'id="grantSendEmail"', 'id="grantPreview"',
+                  'id="grantBtn"', 'id="advancedCodes"'):
+            self.assertIn(i, self.h)
+        self.assertIn('<details id="advancedCodes"', self.h)
+        self.assertIn("data-family", self.h)
+
+    def test_grant_uses_rules_and_existing_writes(self):
+        for call in ("A.parseEmails(", "A.planGrant(", "R.ensureCodesForExams(", "R.addInvites(",
+                     "A.oneInvitePerEmail(", "R.sendInviteEmailsChunked(", "P.notify("):
+            self.assertIn(call, self.h)
+
+    def test_old_single_invite_form_gone(self):
+        for gone in ("getElementById('oneOk')", "getElementById('oneError')", 'id="oneCode"', 'id="oneMonths"'):
+            self.assertNotIn(gone, self.h)
+
+    def test_bulk_accepts_several_exams_per_cell(self):
+        self.assertIn("A.parseExamCell(", self.h)
+        self.assertIn("AIGP-ALL", read("questions/template-invites.csv"))
+
+
 if __name__ == "__main__":
     unittest.main()

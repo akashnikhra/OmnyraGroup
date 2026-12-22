@@ -357,3 +357,22 @@ html[data-theme="light"] .format-guide summary:focus-visible { outline-color: #0
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
+
+/* ---------- admin: grant access ---------- */
+.field-set { border: 1px solid var(--border); border-radius: var(--radius-md); padding: 10px 12px 12px; margin: 0; }
+.field-set legend { font-size: .85rem; font-weight: 600; padding: 0 6px; }
+.choice-row { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: .88rem; }
+.choice-row label, .choice-inline, .exam-pick, .exam-fam { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.choice-inline { font-size: .88rem; }
+.grant-exams { display: flex; flex-direction: column; gap: 10px; max-height: 280px; overflow: auto; }
+.exam-group { display: flex; flex-direction: column; gap: 6px; }
+.exam-fam { font-weight: 700; font-size: .88rem; }
+.exam-list { display: flex; flex-wrap: wrap; gap: 6px 16px; padding-left: 22px; font-size: .86rem; }
+.exam-pick.is-blocked { opacity: .6; cursor: not-allowed; }
+.grant-preview { margin-top: 12px; font-size: .85rem; }
+.grant-preview p { margin: 0 0 6px; }
+.grant-preview ul { margin: 4px 0 0; padding-left: 18px; font-size: .82rem; }
+.preview-errors li { color: var(--signal-red); }
+.preview-warnings li { color: var(--warning); }
+html[data-theme="light"] .preview-warnings li { color: #a16207; }
+.field-set.field-invalid { border-width: 1px; }

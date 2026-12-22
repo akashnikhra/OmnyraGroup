@@ -77,9 +77,9 @@ class AdminPageTests(unittest.TestCase):
 
     def test_loads_helper_and_has_duration_field(self):
         self.assertIn('<script src="../assets/access.js"></script>', self.h)
-        self.assertIn('<select id="oneMonths">', self.h)
-        for v in ('value="2"', 'value="6"', 'value="none"'):
-            self.assertIn(v, self.h)
+        # grant-access flow (2026-12-22): duration is a radio group on the Grant panel
+        for v in ('value="2"', 'value="6"', 'value="none"', 'value="keep"'):
+            self.assertIn('name="grantMonths" ' + v, self.h)
         self.assertIn("Pick an access duration.", self.h)
 
     def test_end_dates_looked_up_per_email(self):
