@@ -16,15 +16,24 @@
   var WA = "https://wa.me/919063370816?text=";
   var DETAIL = "/mock-exams/aigp/";
 
+  // Mock count: live from the Exam Portal (published exams whose id starts with PREFIX), via
+  // /assets/mock-counts.js. FALLBACK_MOCKS shows if the portal can't be reached; keep it equal to
+  // "mocks" in tools/build_site_pages.py (tests/test_promo.py checks this).
+  var PREFIX = "aigp-";
+  var FALLBACK_MOCKS = 10;
+  var CONFIG_JS = "/Exam%20Portal/assets/config.js";
+  var COUNTS_JS = "/assets/mock-counts.js";
+  function count(noun) { return { noun: noun }; } // singular noun; "s" is added for more than one
+
   // Three hooks, rotated per visitor. The variant letter travels in the WhatsApp message so the
-  // team can see which hook brought each enquiry.
+  // team can see which hook brought each enquiry. Copy is text plus count() parts.
   var VARIANTS = {
-    A: { headline: "Don't book your AIGP exam yet.",
-         sub: "First find your weak domains with 8 timed mock exams and an explanation for every answer." },
-    B: { headline: "8 full AIGP mock exams. From ₹500.",
-         sub: "100 questions each, a 165-minute timer and your score by domain, just like exam day." },
-    C: { headline: "Sitting the AIGP exam soon?",
-         sub: "Practise on 8 full-length mock exams built to the real exam pattern, with every answer explained." }
+    A: { headline: ["Don't book your AIGP exam yet."],
+         sub: ["First find your weak domains with ", count("timed mock exam"), " and an explanation for every answer."] },
+    B: { headline: [count("full AIGP mock exam"), ". From ₹500."],
+         sub: ["100 questions each, a 165-minute timer and your score by domain, just like exam day."] },
+    C: { headline: ["Sitting the AIGP exam soon?"],
+         sub: ["Practise on ", count("full-length mock exam"), " built to the real exam pattern, with every answer explained."] }
   };
 
   var path = location.pathname;
@@ -68,6 +77,42 @@
 
   var waText = "Hi OMNyra, I'd like access to the AIGP Mock Exams (6 months ₹1,000 / $12 or 2 months ₹500 / $6). [ad " + letter + "]";
 
+  // A count part becomes a <span> that mock-counts.js updates; text parts stay plain text.
+  function countSpan(noun) {
+    var s = document.createElement("span");
+    var many = "{n} " + noun + "s";
+    s.setAttribute("data-mock-prefix", PREFIX);
+    s.setAttribute("data-one", "1 " + noun);
+    s.setAttribute("data-many", many);
+    s.textContent = FALLBACK_MOCKS === 1 ? "1 " + noun : many.replace("{n}", String(FALLBACK_MOCKS));
+    return s;
+  }
+  function fill(el, parts) {
+    parts.forEach(function (p) {
+      el.appendChild(typeof p === "string" ? document.createTextNode(p) : countSpan(p.noun));
+    });
+  }
+
+  // Loads the portal's public config and the counter once, only on pages where the pop-up may show.
+  function loadScript(src) {
+    return new Promise(function (done) {
+      var s = document.createElement("script");
+      s.src = src;
+      s.onload = s.onerror = function () { done(); };
+      document.head.appendChild(s);
+    });
+  }
+  var countsReady = null;
+  function counts() {
+    if (!countsReady) {
+      if (typeof Promise === "undefined") return { then: function () {} };
+      countsReady = (window.OMNYRA_CONFIG ? Promise.resolve() : loadScript(CONFIG_JS))
+        .then(function () { return window.OmnyraMockCounts ? null : loadScript(COUNTS_JS); })
+        .then(function () { return window.OmnyraMockCounts || null; });
+    }
+    return countsReady;
+  }
+
   var root, dialog, lastFocus, opened = false;
 
   function build() {
@@ -91,8 +136,9 @@
           '<button type="button" class="promo-later">Maybe later</button>' +
         "</div>" +
       "</div>";
-    root.querySelector("#promo-h").textContent = v.headline;
-    root.querySelector("#promo-sub").textContent = v.sub;
+    fill(root.querySelector("#promo-h"), v.headline);
+    fill(root.querySelector("#promo-sub"), v.sub);
+    counts().then(function (MC) { if (MC && MC.apply) MC.apply(window, root); });
     root.querySelector(".promo-cta").href = WA + encodeURIComponent(waText);
     dialog = root.querySelector(".promo-dialog");
 
@@ -170,6 +216,7 @@
   }
 
   function arm() {
+    counts(); // start reading the live count now, so it is ready when the pop-up opens
     if (forced) { open("forced"); return; }
     timer = setTimeout(function () { open("timer"); }, Math.max(0, DELAY_MS - sinceOpen()));
     window.addEventListener("scroll", onScroll, { passive: true });

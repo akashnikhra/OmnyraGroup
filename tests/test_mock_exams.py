@@ -21,7 +21,7 @@ class ConfigTests(unittest.TestCase):
     def test_aigp_entry(self):
         a = aigp()
         self.assertEqual((a["status"], a["mocks"], a["questions"], a["minutes"], a["pass_percent"]),
-                         ("live", 9, 100, 165, 70))
+                         ("live", 10, 100, 165, 70))
         self.assertEqual([(x["months"], x["inr"], x["usd"]) for x in a["plans"]], [(6, 1000, 12), (2, 500, 6)])
 
     def test_placeholders_coming_soon(self):
@@ -129,7 +129,7 @@ class DetailTests(unittest.TestCase):
                   "Share the email you want to use", "Get your exam portal invite",
                   "OMNyra mock exams are independent practice material and are not affiliated with or "
                   "endorsed by the IAPP. AIGP is a trademark of the IAPP.",
-                  "9 mocks", "165 minutes", "70% pass mark"]:
+                  "10 mocks", "165 minutes", "70% pass mark"]:
             self.assertIn(b.e(s), p)
         self.assertNotIn("2 months of access, counted", p)
         for cur, price in [("INR", "1000"), ("USD", "12"), ("INR", "500"), ("USD", "6")]:
@@ -195,17 +195,17 @@ class LiveCountTests(unittest.TestCase):
 
     def test_hub_tile_count_is_live(self):
         h = b.mock_exams_hub()
-        self.assertIn('<span data-mock-prefix="aigp-" data-one="1 mock" data-many="{n} mocks">9 mocks</span>', h)
+        self.assertIn('<span data-mock-prefix="aigp-" data-one="1 mock" data-many="{n} mocks">10 mocks</span>', h)
         self.assertIn(self.SCRIPTS, h)
 
     def test_detail_counts_are_live(self):
         p = b.mock_exam_page(aigp())
-        self.assertIn('<span data-mock-prefix="aigp-" data-one="1 mock" data-many="{n} mocks">9 mocks</span>', p)
+        self.assertIn('<span data-mock-prefix="aigp-" data-one="1 mock" data-many="{n} mocks">10 mocks</span>', p)
         self.assertIn('<li><span data-mock-prefix="aigp-" data-one="1 full-length AIGP mock exam in the exam portal" '
-                      'data-many="{n} full-length AIGP mock exams in the exam portal">9 full-length AIGP mock exams '
+                      'data-many="{n} full-length AIGP mock exams in the exam portal">10 full-length AIGP mock exams '
                       'in the exam portal</span></li>', p)
         self.assertIn(self.SCRIPTS, p)
-        self.assertIn("9 full-length mocks.", p)
+        self.assertIn("10 full-length mocks.", p)
 
     def test_no_hard_coded_count_in_copy(self):
         for m in b.live_exams():
@@ -225,10 +225,10 @@ class LiveCountTests(unittest.TestCase):
 
     def test_check_tool_reports_mismatch(self):
         import check_mock_counts as c
-        rows = [{"id": "aigp-mock-%02d" % i} for i in range(1, 10)] + [{"id": "cipm-mock-01"}]
+        rows = [{"id": "aigp-mock-%02d" % i} for i in range(1, 11)] + [{"id": "cipm-mock-01"}]
         self.assertEqual(c.mismatches(b.MOCK_EXAMS, rows), [])
-        rows.append({"id": "aigp-mock-10"})
-        self.assertEqual(c.mismatches(b.MOCK_EXAMS, rows), [("AIGP", 9, 10)])
+        rows.append({"id": "aigp-mock-11"})
+        self.assertEqual(c.mismatches(b.MOCK_EXAMS, rows), [("AIGP", 10, 11)])
 
 
 if __name__ == "__main__":

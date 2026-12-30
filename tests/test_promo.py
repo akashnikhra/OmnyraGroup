@@ -63,6 +63,17 @@ class PromoAssetTests(unittest.TestCase):
         self.assertIn("Math.max(0, DELAY_MS - sinceOpen())", js)
         self.assertEqual(len(re.findall(r"\bheadline:", js)), 3)
 
+    def test_promo_count_is_live_with_a_fallback_matching_the_builder(self):
+        js = read("assets/promo.js")
+        a = next(m for m in b.MOCK_EXAMS if m["slug"] == "aigp")
+        self.assertRegex(js, r"FALLBACK_MOCKS\s*=\s*%d\b" % a["mocks"])
+        self.assertRegex(js, r'PREFIX\s*=\s*"%s"' % re.escape(b.id_prefix(a)))
+        self.assertIn("data-mock-prefix", js)
+        self.assertIn("/assets/mock-counts.js", js)
+        self.assertIn("/Exam%20Portal/assets/config.js", js)
+        # no typed-in count left in the copy: every number comes from the live count
+        self.assertNotRegex(js, r"\b\d+ (timed |full |full-length )?(AIGP )?mock exams?\b")
+
 
 if __name__ == "__main__":
     unittest.main()

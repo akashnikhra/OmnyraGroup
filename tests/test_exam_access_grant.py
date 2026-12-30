@@ -205,7 +205,7 @@ class DeferredMinorTests(unittest.TestCase):
         self.assertIn("catch", body)
         self.assertIn("status: 'failed'", body)
         # no "No new emails needed" success pop-up when every email failed
-        self.assertIn("if (sent || !failed.length) {", self.h)
+        self.assertIn("if (sent || (!failed.length && (detail.length || !linkNotes))) {", self.h)
 
     def test_m6_refresh_after_failed_write(self):
         self.assertIn("} finally {\n        await refreshCodes();\n        await refreshInvites();", self.h)
