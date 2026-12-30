@@ -164,7 +164,7 @@ MOCK_EXAMS = [
     {
         "slug": "aigp", "code": "AIGP", "full_name": "AI Governance Professional", "status": "live",
         "family": "aigp", "icon": "spark",
-        "mocks": 9, "questions": 100, "minutes": 165, "pass_percent": 70,
+        "mocks": 10, "questions": 100, "minutes": 165, "pass_percent": 70,
         # Plans: longest first; the first one is shown as "Best value".
         "plans": [{"months": 6, "inr": 1000, "usd": 12}, {"months": 2, "inr": 500, "usd": 6}],
         "disclaimer": "OMNyra mock exams are independent practice material and are not affiliated with or endorsed "
